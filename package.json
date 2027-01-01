@@ -1,0 +1,16 @@
+{
+  "name": "aeolus",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/sim.mjs",
+    "dev": "node build.mjs && npx http-server dist/site -p 8123 -c-1"
+  },
+  "devDependencies": {
+    "@fontsource-variable/mona-sans": "^6.0.2",
+    "esbuild": "^0.28.2",
+    "subset-font": "^2.10.0"
+  }
+}

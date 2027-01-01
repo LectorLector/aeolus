@@ -1,0 +1,4 @@
+畫：皮耶-奧古斯特・雷諾瓦《彈鋼琴的兩個少女》，1892｜安東尼・華鐸《梅澤坦》，約 1718–20｜奧古斯特・羅丹《手的習作》，石膏｜蘿絲-阿德萊德・杜克勒《自畫像與豎琴》，1791。都是大都會藝術博物館 Open Access 公有領域圖片，經過裁切並改畫成橫線。
+鋼琴聲：Salamander Grand Piano V3，Alexander Holm，CC BY 3.0（https://creativecommons.org/licenses/by/3.0/），經過裁切與重新壓縮。
+手部辨識：Google MediaPipe Hand Landmarker，Apache License 2.0（https://www.apache.org/licenses/LICENSE-2.0）。
+字型：昭源環方 Chiron GoRound TC（壓窄並取子集）與 Mona Sans（取子集），都是 SIL Open Font License 1.1，授權全文在 fonts 資料夾。
