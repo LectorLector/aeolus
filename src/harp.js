@@ -34,12 +34,12 @@ export class Harp extends Room {
   draw(g, W, H, hands, now) {
     const S = this.strings, M = [...this.M.values()].filter(m => m.P.length);
     for (let i = 0; i < N; i++) { // 弦像豎琴，左長右短；手靠近時被風推開
-      const x = this.X(i) * W, y0 = H * (.05 + .1 * Math.sin(i / N * 3.1)), y1 = H * (.97 - .3 * (i / N) ** 1.4), v = this.amp[i] *= .955; let push = 0; for (const m of M) { const d = this.X(i) - m.u; push += Math.sign(d || 1) * Math.exp(-((d / .05) ** 2)) * Math.min(1, m.speed / 3) * W * .006; }
-      const sway = Math.sin(now * 1.3 + i * .5) * W * .0009 + push; if (v > .02) threads(g, 7, C.ivory, u => [x + sway * Math.sin(Math.PI * u), y0 + (y1 - y0) * u, 1, 0, Math.sin(Math.PI * u) * W * .012 * v * (.7 + .3 * Math.cos(now * (46 + i * 3)))], 20, 1.1, .95);
-      else { g.globalAlpha = S[i] % 12 === this.now[1] % 12 ? .9 : .55; ink(g, 1 + (N - i) * .07, C.ivory, () => { g.moveTo(x, y0); g.quadraticCurveTo(x + sway * 2, (y0 + y1) / 2, x, y1); }, .3); g.globalAlpha = 1; }
+      const x = this.X(i) * W, y0 = H * (.05 + .1 * Math.sin(i / N * 3.1)), y1 = H * (.97 - .3 * (i / N) ** 1.4), v = this.amp[i] *= .955; let push = 0; for (const m of M) { const d = this.X(i) - m.u; push += Math.sign(d || 1) * Math.exp(-((d / .05) ** 2)) * (m.speed < .5 ? 0 : Math.min(1, m.speed / 3)) * W * .006; }
+      const sway = push; if (v > .02) threads(g, 7, C.cream, u => [x + sway * Math.sin(Math.PI * u), y0 + (y1 - y0) * u, 1, 0, Math.sin(Math.PI * u) * W * .012 * v * (.7 + .3 * Math.cos(now * (46 + i * 3)))], 20, 1.1, .95);
+      else { g.globalAlpha = S[i] % 12 === this.now[1] % 12 ? .9 : .55; ink(g, 1 + (N - i) * .07, C.cream, () => { g.moveTo(x, y0); g.quadraticCurveTo(x + sway * 2, (y0 + y1) / 2, x, y1); }, .3); g.globalAlpha = 1; }
     }
-    if (this.last && now - this.last.t < .22) { g.fillStyle = C.red; g.beginPath(); g.arc(this.X(this.last.i) * W, this.last.y * H, H * .009, 0, 7); g.fill(); }
-    if (this.pro) CH.forEach((c, i) => { const y = H * (.86 - .72 * (i + .5) / CH.length), on = i === this.zone; g.globalAlpha = on ? 1 : .6; label(g, on ? this.now[0] : c[0], W * .1, y, H * (on ? .085 : .045)); g.globalAlpha = on ? .9 : .3; ink(g, on ? 2 : 1, C.ivory, () => { g.moveTo(W * .17, y); g.lineTo(W * .225, y); }, .3); g.globalAlpha = 1; });
+    if (this.last && now - this.last.t < .22) { g.fillStyle = C.now; g.beginPath(); g.arc(this.X(this.last.i) * W, this.last.y * H, H * .009, 0, 7); g.fill(); }
+    if (this.pro) CH.forEach((c, i) => { const y = H * (.86 - .72 * (i + .5) / CH.length), on = i === this.zone; g.globalAlpha = on ? 1 : .6; label(g, on ? this.now[0] : c[0], W * .1, y, H * (on ? .085 : .045)); g.globalAlpha = on ? .9 : .3; ink(g, on ? 2 : 1, C.cream, () => { g.moveTo(W * .17, y); g.lineTo(W * .225, y); }, .3); g.globalAlpha = 1; });
     for (const h of hands) hand(g, h, H, this.M.get(h.id), now);
   }
   stop() { super.stop(); this.v?.end(); this.v = null; this.hit = {}; }

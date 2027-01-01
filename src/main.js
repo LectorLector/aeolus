@@ -81,7 +81,7 @@ function frame(ms) {
   if (mode === 'cam') { let r = null; try { r = cam.detect(performance.now()); } catch (e) { console.error(e); } if (r) { hands = tracker.update(r, performance.now() / 1000); if (hands.length) lastHand = ms; inst.hands(hands, performance.now() / 1000, asp); } }
   else if (room !== 'play') { hands = tracker.update(mouse ? [mouseHand(mouse.x, mouse.y)] : [], t); inst.hands(hands, t, asp); } else hands = [];
   if (mode === 'cam' && cam.ready) { g.save(); if (cam.mirror) { g.translate(W, 0); g.scale(-1, 1); } g.drawImage(cam.source, 0, 0, W, H); g.restore(); } // 鏡頭畫面保持原色
-  else { g.fillStyle = C.pine; g.fillRect(0, 0, W, H); }
+  else { g.fillStyle = C.deep; g.fillRect(0, 0, W, H); }
   inst.draw(g, W, H, hands, performance.now() / 1000, asp);
   plates.draw(performance.now() / 1000, sound, room, room === 'play' ? { log: inst.log, hands: hands.length, strings: inst.strings.length, ms: cam.ms } : null);
   const miss = mode === 'cam' && $('#gate').hidden && ms - lastHand > 4000; $('#nohand').hidden = !miss;

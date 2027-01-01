@@ -4,7 +4,7 @@ import { noteName } from './audio.js';
 import { C, ink, label, rings, hand, threads } from './draw.js';
 const SC = { all: [0,1,2,3,4,5,6,7,8,9,10,11], major: [0,2,4,5,7,9,11], penta: [0,2,4,7,9], minor: [0,3,5,7,10] };
 const MIN = 0.1, MAX = 14, GRAB = 0.1;
-const pc = v => Math.round(v * 100) + '%', tone = m => [C.ivory, C.blush, C.rose][m % 3];
+const pc = v => Math.round(v * 100) + '%', tone = m => [C.cream, C.ice, C.sky][m % 3];
 
 export class Playground {
   constructor(sound) { this.s = sound; this.set = { scale: 'penta', tone: 'steel' }; this.strings = []; this.n = 0; this.h = new Map(); this.draft = null; this.log = []; this.sparks = []; this.wait = {}; }
@@ -95,14 +95,14 @@ export class Playground {
     if (e > .02) threads(g, 11, c, u => [...P(u), nx, ny, shape(u) * e * L * .1 * (.72 + .28 * Math.cos(age * 40)) * H], 32, 1.2, .9); // 響的時候攤成一束線
     const sw = e * L * .05 * Math.cos(age * 58) * s.dir; ink(g, Math.max(2.2, H * .0045), c, () => { for (let i = 0; i <= 28; i++) { const [x, y] = P(i / 28, shape(i / 28) * sw); i ? g.lineTo(x, y) : g.moveTo(x, y); } }, .55);
     for (const p of [a, b]) { g.beginPath(); g.arc(p.x * H, p.y * H, H * .0085, 0, 7); g.fillStyle = c; g.fill(); }
-    if (age < .9 && s.amp) { const q = P(s.at); rings(g, q[0], q[1], H * (.02 + age * .13 * (.4 + s.amp)), 5, c, (1 - age / .9) * .8); if (age < .25) { g.fillStyle = C.red; g.beginPath(); g.arc(q[0], q[1], H * .008, 0, 7); g.fill(); } }
+    if (age < .9 && s.amp) { const q = P(s.at); rings(g, q[0], q[1], H * (.02 + age * .13 * (.4 + s.amp)), 5, c, (1 - age / .9) * .8); if (age < .25) { g.fillStyle = C.now; g.beginPath(); g.arc(q[0], q[1], H * .008, 0, 7); g.fill(); } }
     const la = draft ? 1 : Math.max(clamp(1 - (now - s.born - .6) / .6), clamp(1.2 - age * 1.4)); if (la > 0) { g.globalAlpha = Math.min(1, la); label(g, noteName(s.m), (a.x + b.x) / 2 * H, ((a.y + b.y) / 2 - .055) * H, H * .06); g.globalAlpha = 1; }
   }
   draw(g, W, H, hands, now) {
-    for (const h of hands) { hand(g, h, H, h, now); const st = this.h.get(h.id); if (st?.pinch) rings(g, st.p.x * H, st.p.y * H, H * .03, 3, C.ivory, 1); }
+    for (const h of hands) { hand(g, h, H, h, now); const st = this.h.get(h.id); if (st?.pinch) rings(g, st.p.x * H, st.p.y * H, H * .03, 3, C.cream, 1); }
     for (const s of this.strings) this.line(g, s, H, now); if (this.draft) this.line(g, this.draft, H, now, true);
     this.sparks = this.sparks.filter(p => now - p.t < p.life);
-    for (const p of this.sparks) { const a = now - p.t; g.globalAlpha = 1 - a / p.life; g.fillStyle = C.ivory; g.beginPath(); g.arc((p.x + p.vx * a) * H, (p.y + p.vy * a + .35 * a * a) * H, H * .0028, 0, 7); g.fill(); } g.globalAlpha = 1;
+    for (const p of this.sparks) { const a = now - p.t; g.globalAlpha = 1 - a / p.life; g.fillStyle = C.cream; g.beginPath(); g.arc((p.x + p.vx * a) * H, (p.y + p.vy * a + .35 * a * a) * H, H * .0028, 0, 7); g.fill(); } g.globalAlpha = 1;
   }
   stop() { for (const s of this.strings) s.v?.stop(.2); this.h.clear(); this.draft = null; }
 }

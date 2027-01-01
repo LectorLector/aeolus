@@ -16,7 +16,7 @@ export class Theremin extends Room {
   fresh() { this.mel.reset(); }
   get free() { const m = P0 + clamp((this.R.u - U0) / (U1 - U0)) * (P1 - P0), q = nearest(m, this.mood.scale, undefined, P0, P1); return lerp(m, q, this.set.snap * .92); }
   feel(t) {
-    const r = this.R; if (this.a) { this.trail.push({ x: (this.pro ? r : this.a).x, y: (this.pro ? r : this.a).y, t, w: this.a.near }); if (this.trail.length > 200) this.trail.shift(); }
+    const r = this.R; if (this.a) { const c = this.pro ? r : this.a, e = this.trail.at(-1); if (c && (!e || Math.hypot(c.x - e.x, c.y - e.y) > .006)) this.trail.push({ x: c.x, y: c.y, t, w: this.a.near }); if (this.trail.length > 200) this.trail.shift(); }
     if (!this.v || this.s.ctx.state !== 'running') return; if (!this.pro) return this.shape();
     const on = r && !r.rest, m = on ? this.free : null; if (on) { this.v[0].pitch(m, this.s.now, this.v[0].live ? .022 : 0); this.v[0].vibrato(0, this.s.now); const n = Math.round(m); if (n !== this.near || t - (this.nt || 0) > .5) { this.near = n; this.nt = t; this.s.heard(n, .5 * this.vol, false); } }
     this.v[0].live = on; this.v[0].shape(on ? this.vol ** 1.5 * .5 : 0, on ? .25 + r.open * .5 : 0, 0, .04, .09); this.v[1].shape(0, 0, 0);
@@ -39,19 +39,19 @@ export class Theremin extends Room {
   draw(g, W, H, hands, now) {
     this.trail = this.trail.filter(p => now - p.t < 2); if (this.pro) return this.field(g, W, H, hands, now);
     const yOf = m => (.86 - (m - LOW) / (HIGH - LOW) * .72) * H, tones = this.mel.chord[1];
-    for (let m = LOW; m <= HIGH; m++) { const q = m % 12; if (!this.mood.scale.includes(q) && !tones.includes(q)) continue; const c = tones.includes(q), on = m === this.mel.lead && this.a || m === this.mel.harm && this.b, y = yOf(m); g.globalAlpha = on ? .95 : c ? .34 : .13; ink(g, on ? 1.8 : 1, C.ivory, () => { g.moveTo(0, y); g.lineTo(W, y); }, .3); g.globalAlpha = 1; if (on) label(g, noteName(m), W * .035 + 14, y - H * .035, H * .05); }
+    for (let m = LOW; m <= HIGH; m++) { const q = m % 12; if (!this.mood.scale.includes(q) && !tones.includes(q)) continue; const c = tones.includes(q), on = m === this.mel.lead && this.a && !this.a.rest || m === this.mel.harm && this.b && !this.b.rest, y = yOf(m); g.globalAlpha = on ? .95 : c ? .34 : .13; ink(g, on ? 1.8 : 1, C.cream, () => { g.moveTo(0, y); g.lineTo(W, y); }, .3); g.globalAlpha = 1; if (on) label(g, noteName(m), W * .035 + 14, y - H * .035, H * .05); }
     silk(g, this.trail, H, now, 2, this.a?.near || 0);
     this.notes = this.notes.filter(n => now - n.t < 2.6);
-    for (const v of [0, 1]) { const N = this.notes.filter(n => n.i === v), X = n => n.x * H - (now - n.t) * W * .16; if (N.length > 1) { g.globalAlpha = .6; ink(g, 1.1, v ? C.rose : C.ivory, () => N.forEach((n, i) => { if (!i) return g.moveTo(X(n), yOf(n.m)); const p = N[i - 1], mx = (X(p) + X(n)) / 2; g.bezierCurveTo(mx, yOf(p.m), mx, yOf(n.m), X(n), yOf(n.m)); }), .3); }
-      for (const n of N) { const a = (now - n.t) / 2.6, r = H * (.006 + .012 * n.p); g.globalAlpha = (1 - a) * .95; ink(g, 1.4, v ? C.rose : C.ivory, () => g.arc(X(n), yOf(n.m), r, 0, 7), .3); if (now - n.t < .25) { g.fillStyle = C.red; g.beginPath(); g.arc(X(n), yOf(n.m), r * .6, 0, 7); g.fill(); } } g.globalAlpha = 1; }
+    for (const v of [0, 1]) { const N = this.notes.filter(n => n.i === v), X = n => n.x * H - (now - n.t) * W * .16; if (N.length > 1) { g.globalAlpha = .6; ink(g, 1.1, v ? C.sky : C.cream, () => N.forEach((n, i) => { if (!i) return g.moveTo(X(n), yOf(n.m)); const p = N[i - 1], mx = (X(p) + X(n)) / 2; g.bezierCurveTo(mx, yOf(p.m), mx, yOf(n.m), X(n), yOf(n.m)); }), .3); }
+      for (const n of N) { const a = (now - n.t) / 2.6, r = H * (.006 + .012 * n.p); g.globalAlpha = (1 - a) * .95; ink(g, 1.4, v ? C.sky : C.cream, () => g.arc(X(n), yOf(n.m), r, 0, 7), .3); if (now - n.t < .25) { g.fillStyle = C.now; g.beginPath(); g.arc(X(n), yOf(n.m), r * .6, 0, 7); g.fill(); } } g.globalAlpha = 1; }
     for (const h of hands) hand(g, h, H, this.M.get(h.id), now, true);
   }
   field(g, W, H, hands, now) { // 天線和它的電場：右手就在這些弧線裡移動
     const ax = W * .955, r = this.R, cur = r && !r.rest ? this.free : null, xOf = m => W * (U0 + (m - P0) / (P1 - P0) * (U1 - U0));
-    for (let m = P0; m <= P1; m++) { const q = m % 12, s = this.mood.scale.includes(q); if (!s) continue; const d = ax - xOf(m), on = cur !== null && Math.abs(cur - m) < .5; g.globalAlpha = on ? .95 : q ? .22 : .5; ink(g, on ? 2 : 1, C.ivory, () => g.ellipse(ax, H * .5, d, H * .62, 0, Math.PI * .68, Math.PI * 1.32), .3); if (!q || on) { g.globalAlpha = on ? 1 : .8; label(g, noteName(m), xOf(m), H * .94, H * (on ? .05 : .032)); } }
-    g.globalAlpha = 1; ink(g, 4, C.ivory, () => { g.moveTo(ax, H * .06); g.lineTo(ax, H * .9); }, .5);
-    const v = this.vol, lx = W * .07; for (let i = 0; i < 24; i++) { g.globalAlpha = i / 24 < v ? .95 : .25; const y = H * (.86 - .72 * i / 23); ink(g, i / 24 < v ? 2 : 1, C.ivory, () => { g.moveTo(lx, y); g.lineTo(lx + W * (.012 + .03 * i / 24), y); }, .3); } g.globalAlpha = 1;
-    silk(g, this.trail, H, now, 1.4, v); for (const h of hands) hand(g, h, H, this.M.get(h.id), now); if (cur !== null) { g.fillStyle = C.red; g.beginPath(); g.arc(r.x * H, r.y * H, H * .008, 0, 7); g.fill(); }
+    for (let m = P0; m <= P1; m++) { const q = m % 12, s = this.mood.scale.includes(q); if (!s) continue; const d = ax - xOf(m), on = cur !== null && Math.abs(cur - m) < .5; g.globalAlpha = on ? .95 : q ? .22 : .5; ink(g, on ? 2 : 1, C.cream, () => g.ellipse(ax, H * .5, d, H * .62, 0, Math.PI * .68, Math.PI * 1.32), .3); if (!q || on) { g.globalAlpha = on ? 1 : .8; label(g, noteName(m), xOf(m), H * .94, H * (on ? .05 : .032)); } }
+    g.globalAlpha = 1; ink(g, 4, C.cream, () => { g.moveTo(ax, H * .06); g.lineTo(ax, H * .9); }, .5);
+    const v = this.vol, lx = W * .07; for (let i = 0; i < 24; i++) { g.globalAlpha = i / 24 < v ? .95 : .25; const y = H * (.86 - .72 * i / 23); ink(g, i / 24 < v ? 2 : 1, C.cream, () => { g.moveTo(lx, y); g.lineTo(lx + W * (.012 + .03 * i / 24), y); }, .3); } g.globalAlpha = 1;
+    silk(g, this.trail, H, now, 1.4, v); for (const h of hands) hand(g, h, H, this.M.get(h.id), now); if (cur !== null) { g.fillStyle = C.now; g.beginPath(); g.arc(r.x * H, r.y * H, H * .008, 0, 7); g.fill(); }
   }
   stop() { super.stop(); this.v?.forEach(v => v.end()); this.v = null; }
 }

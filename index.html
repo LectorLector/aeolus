@@ -4,17 +4,17 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Aeolus</title>
 <meta name="description" content="用手在空中演奏的三件樂器：水琴、風弦琴、特雷門琴，還有可以在空中拉弦的遊樂場。">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23dcaea3' d='M0 0h32v32H0z'/%3E%3Cpath fill='none' stroke='%23330f17' stroke-width='1.6' d='M16 3 7 13M16 3l9 10'/%3E%3Cpath fill='%231f4b3f' d='M6 13h20v16H6z'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2344659c' d='M0 0h32v32H0z'/%3E%3Cpath fill='none' stroke='%23f3ebdc' stroke-width='1.6' d='M16 3 7 13M16 3l9 10'/%3E%3Cpath fill='%23f3ebdc' d='M6 13h20v16H6z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="home">
   <h1>Aeolus</h1>
   <canvas id="cords" aria-hidden="true"></canvas>
-  <button type="button" data-go="water"><img alt=""><b>水琴</b></button>
-  <button type="button" data-go="harp"><img alt=""><b>風弦琴</b></button>
-  <button type="button" data-go="theremin"><img alt=""><b>特雷門琴</b></button>
-  <button type="button" data-go="play"><img alt=""><b>遊樂場</b></button>
+  <button type="button" data-go="water"><canvas></canvas><b>水琴</b></button>
+  <button type="button" data-go="harp"><canvas></canvas><b>風弦琴</b></button>
+  <button type="button" data-go="theremin"><canvas></canvas><b>特雷門琴</b></button>
+  <button type="button" data-go="play"><canvas></canvas><b>遊樂場</b></button>
 </main>
 <section id="stage" hidden>
   <div id="screen"><canvas id="cv"></canvas>
