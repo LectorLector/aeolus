@@ -20,9 +20,12 @@ npm ci
 npm run build   # 產生 dist/site（放上網站用）和 dist/Aeolus.html（單一檔案，點兩下就能開）
 npm test        # 用模擬手勢檢查觸發規則
 npm run dev     # 在 http://localhost:8123 開起來看
+npm run deploy  # 檢查、打包，推到 gh-pages（公開網站）；加 -- --dry 只看會改什麼
 ```
 
-放上網站時要用 https，瀏覽器才會給鏡頭。`test/browser.mjs` 和 `test/mouse.mjs` 是在瀏覽器裡跑的檢查，要另外有 Playwright 和 Chrome。
+放上網站時要用 https，瀏覽器才會給鏡頭。
+
+在瀏覽器裡跑的檢查要另外有 Playwright 和 Chrome：先 `npm i --no-save playwright`，開著 `npm run dev`，再執行 `npm run test:page`。它用滑鼠走過每個房間，檢查有沒有聲音、手停住時畫面會不會動。
 
 ## 檔案
 

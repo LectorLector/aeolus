@@ -1,5 +1,5 @@
 // 沒有鏡頭時用滑鼠走一遍每個房間：有沒有聲音、手停住會不會安靜、版面有沒有超出
-import { createRequire } from 'node:module'; const { chromium } = createRequire('/opt/node-tools/node_modules/')('playwright');
+import { chromium, shot } from './pw.mjs';
 const b = await chromium.launch({ channel: 'chrome' }), rooms = [['water', 'easy'], ['water', 'pro'], ['harp', 'easy'], ['harp', 'pro'], ['theremin', 'easy'], ['theremin', 'pro'], ['play']];
 const run = async (w, h, list) => { const p = await b.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', e => console.log('[err]', e.stack.slice(0, 300))); p.on('console', m => m.type() === 'error' && !/NotFound|404/.test(m.text()) && console.log('[c]', m.text().slice(0, 200))); await p.goto('http://localhost:8123/'); await p.waitForTimeout(700);
   for (const [r, mode] of list) { await p.click(`#home [data-go=${r}]`, { force: true, position: { x: 40, y: 60 } }); await p.getByText('先用滑鼠試玩').click({ timeout: 9000 }); if (mode === 'pro') await p.click('[data-v=pro]'); else if (mode) await p.click('[data-v=easy]'); await p.waitForTimeout(700); await p.evaluate(() => scrollTo(0, 0));
@@ -7,6 +7,6 @@ const run = async (w, h, list) => { const p = await b.newPage({ viewport: { widt
     await p.evaluate(() => { window.__n = []; const o = __air.sound.onnote; if (!__air.sound.w) { __air.sound.w = 1; __air.sound.onnote = (...k) => { k[2] || __n.push(k[0]); o(...k); }; } });
     if (r === 'play') for (const y of [.3, .5]) { await p.mouse.move(...at(.2, y)); await p.mouse.down(); await p.mouse.move(...at(.7, y + .05), { steps: 4 }); await p.mouse.up(); }
     for (let i = 0; i < 46; i++) { const a = i * .42; await p.mouse.move(...at(.55 + .22 * Math.cos(a), .48 + .28 * Math.sin(a))); await p.waitForTimeout(22); if (i % 4 === 0) pk = Math.max(pk, await peak()); }
-    await p.screenshot({ path: `/tmp/${r}${mode === 'pro' ? '-pro' : ''}${w}.png`, fullPage: w < 800 }); const n = await cnt(); await p.waitForTimeout(500); const n1 = await cnt(); await p.waitForTimeout(1200);
+    await p.screenshot({ path: shot(`${r}${mode === 'pro' ? '-pro' : ''}${w}.png`), fullPage: w < 800 }); const n = await cnt(); await p.waitForTimeout(500); const n1 = await cnt(); await p.waitForTimeout(1200);
     console.log(w, r, mode || '', '音', n, '停住之後又響', await cnt() - n1, 'peak', pk.toFixed(2), '超出', await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)); await p.click('#back'); await p.waitForTimeout(150); } await p.close(); };
 await Promise.all([run(1440, 860, rooms.slice(0, 4)), run(1440, 860, rooms.slice(4)), run(390, 780, rooms.filter(r => r[1] !== 'pro'))]); await b.close();

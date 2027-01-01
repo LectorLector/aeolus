@@ -1,4 +1,4 @@
-import { createRequire } from 'node:module'; import fs from 'node:fs'; const { chromium } = createRequire('/opt/node-tools/node_modules/')('playwright');
+import fs from 'node:fs'; import { chromium } from './pw.mjs';
 const [url, feed, room, secs, shot, vw = 1440, vh = 860] = process.argv.slice(2);
 const b = await chromium.launch({ channel: 'chrome', args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(feed !== '-' ? ['--use-file-for-fake-video-capture=' + feed] : []), '--autoplay-policy=no-user-gesture-required', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-certificate-errors-spki-list'] });
 const p = await b.newPage({ viewport: { width: +vw, height: +vh } }); p.on('console', m => ['error'].includes(m.type()) && console.log('[c]', m.text().slice(0, 250))); p.on('pageerror', e => console.log('[err]', e.stack.slice(0, 400)));

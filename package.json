@@ -6,7 +6,9 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node test/sim.mjs",
-    "dev": "node build.mjs && npx http-server dist/site -p 8123 -c-1"
+    "dev": "node build.mjs && npx http-server dist/site -p 8123 -c-1",
+    "test:page": "node test/mouse.mjs && node test/still.mjs",
+    "deploy": "node deploy.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/mona-sans": "^6.0.2",
