@@ -6435,7 +6435,7 @@
       { act: "undo", label: "移除上一條" },
       { act: "clear", label: "全部清除" }
     ];
-    help = () => ["兩隻手都捏住拇指和食指，往兩邊拉，會拉出一條弦。越長音越低。", "先放開一隻手，另一隻手還捏著：這時一手拉、一手撥，左右手怎麼分都可以，音會跟著滑。", "兩手都捏著的時候，任何一隻手用中指往拇指勾一下也會響。", "全部鬆開，弦就留在空中。捏住任何一端，可以再拉再彈。"];
+    help = () => ["兩隻手都捏住拇指和食指，往兩邊拉，會拉出一條弦。越長音越低。", "先放開一隻手，另一隻手還捏著：這時一手拉、一手用食指上下撥，左右手怎麼分都可以，音會跟著滑。", "兩手都捏著的時候，任何一隻手用中指往拇指勾一下也會響。", "全部鬆開，弦就留在空中。捏住任何一端，可以再拉再彈。"];
     load() {
       return Promise.resolve();
     }
@@ -6493,19 +6493,20 @@
           this.say("看到一隻手", "21 個點", "#a8f58a");
         }
         if (!h2.seen) continue;
-        const gap = pinchGap(h2);
+        const gap = pinchGap(h2), was = st2.p;
         st2.p = mid(h2.lm[4], h2.lm[8]);
+        st2.v = was ? lerp(st2.v || 0, dist(was, st2.p) / h2.size / h2.dt, 0.5) : 0;
         st2.open = gap > 0.46 ? (st2.open || 0) + 1 : 0;
         if (!st2.pinch && gap < 0.3) {
           st2.pinch = true;
           st2.since = t2;
           this.say(`手指碰到 ${gap.toFixed(2)}`, "捏住", "#8fe3ff");
-          this.grab(st2);
         } else if (st2.pinch && (gap > 0.62 || st2.open >= 2)) {
           st2.pinch = false;
+          if (st2.hold) st2.free = t2;
           this.letGo(h2.id, st2);
-          st2.free = t2;
         }
+        if (st2.pinch && !st2.hold) this.grab(st2, t2);
         if (st2.hold) {
           const { s: s2, end } = st2.hold;
           s2[end] = { ...st2.p };
@@ -6536,16 +6537,21 @@
         if (h2.seen && !st2.hold && h2.prev && t2 - st2.free > 0.22) this.flick(h2, st2, t2);
       }
     }
-    grab(st2) {
-      let best = GRAB;
+    grab(st2, t2) {
+      if (t2 - (st2.struck ?? -9) < 0.4) return;
+      let best = GRAB, hold = null;
+      const held = (s2) => [...this.h.values()].some((k2) => k2.hold?.s === s2);
       for (const s2 of this.strings) for (const end of ["a", "b"]) {
-        const d2 = dist(s2[end], st2.p);
-        if (d2 < best && ![...this.h.values()].some((k2) => k2.hold?.s === s2 && k2.hold.end === end)) {
+        const d2 = dist(s2[end], st2.p), h2 = held(s2);
+        if (d2 < best && st2.v < (h2 ? 0.8 : 2.5) && t2 - st2.since >= (h2 ? 0.35 : 0) && ![...this.h.values()].some((k2) => k2.hold?.s === s2 && k2.hold.end === end)) {
           best = d2;
-          st2.hold = { s: s2, end };
+          hold = { s: s2, end };
         }
       }
-      if (st2.hold) this.say("捏到弦的一端", `拖著 ${noteName(st2.hold.s.m)}`, "#8fe3ff");
+      if (hold) {
+        st2.hold = hold;
+        this.say("捏到弦的一端", `拖著 ${noteName(hold.s.m)}`, "#8fe3ff");
+      }
     }
     letGo(id, st2) {
       const d2 = st2.hold?.s;
@@ -6590,17 +6596,22 @@
     }
     flick(h2, st2, t2) {
       for (const s2 of this.strings) {
-        if (t2 - (st2.cool.get(s2.id) ?? -1) < 0.13) continue;
+        const ago = t2 - (st2.cool.get(s2.id) ?? -1);
+        if (ago < 0.07) continue;
         let hit = null;
+        const grip = [...this.h.values()].find((k2) => k2.hold?.s === s2)?.hold.end, L2 = dist(s2.a, s2.b) || 1, far = grip ? Math.max(0.06, L2 * 0.12) / L2 : 0, ext = (p2, q2, e2) => e2 === grip || !grip ? q2 : { x: q2.x + (q2.x - p2.x) * far, y: q2.y + (q2.y - p2.y) * far }, A2 = ext(s2.b, s2.a, "a"), B2 = ext(s2.a, s2.b, "b");
         for (const i2 of [8, 12, 16, 20, 4]) {
           const p2 = h2.prev[i2], q2 = h2.lm[i2], v2 = dist(p2, q2) / h2.dt;
           if (v2 < 0.85) continue;
-          const u2 = segHit(p2, q2, s2.a, s2.b);
+          const u2 = segHit(p2, q2, A2, B2);
           if (u2 !== null && (!hit || v2 > hit.v)) hit = { u: u2, v: v2, d: Math.sign((s2.b.x - s2.a.x) * (q2.y - p2.y) - (s2.b.y - s2.a.y) * (q2.x - p2.x)) || 1 };
         }
+        if (hit && ago < 0.13 && hit.d === st2.dir) continue;
         if (hit) {
+          st2.dir = hit.d;
           st2.cool.set(s2.id, t2);
-          this.pluck(s2, hit.u, hit.v, hit.d);
+          st2.struck = t2;
+          this.pluck(s2, clamp(hit.u), hit.v, hit.d);
         }
       }
     }
