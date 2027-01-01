@@ -5478,7 +5478,7 @@
   };
 
   // src/draw.js
-  var C2 = { ivory: "#fbf1e6", blush: "#f4d6cd", rose: "#e9ab9e", sage: "#9dbba8", green: "#2f6f5b", pine: "#1f4b3f", bottle: "#163a31", ink: "#330f17", red: "#f0442c" };
+  var C2 = { cream: "#f3ebdc", ice: "#d0e0e6", sky: "#a6c5dd", steel: "#8ca2ca", blue: "#44659c", deep: "#214b70", navy: "#1a2641", now: "#fffdf6" };
   var FONT = '"Aeolus Latin","Aeolus Song","Noto Serif TC","Songti TC",PMingLiU,serif';
   var TITLE = '"Aeolus Title","Aeolus Song","Noto Serif TC","Songti TC",PMingLiU,serif';
   function ink(g3, w2, color, path, under = 0.5) {
@@ -5486,7 +5486,7 @@
     const a2 = g3.globalAlpha;
     if (under) {
       g3.globalAlpha = a2 * under;
-      g3.strokeStyle = C2.ink;
+      g3.strokeStyle = C2.navy;
       g3.lineWidth = w2 + Math.max(2, w2 * 0.7);
       g3.beginPath();
       path();
@@ -5506,13 +5506,13 @@
     g3.fillStyle = color;
     g3.fillText(s2, x2, y2);
   }
-  function label(g3, s2, x2, y2, px, color = C2.ivory, font = FONT) {
+  function label(g3, s2, x2, y2, px, color = C2.cream, font = FONT) {
     g3.save();
     g3.font = `${px}px ${font}`;
     g3.textAlign = "center";
     g3.textBaseline = "middle";
     g3.fillStyle = color;
-    g3.shadowColor = "rgba(51,15,23,.9)";
+    g3.shadowColor = "rgba(26,38,65,.9)";
     g3.shadowBlur = px * 0.32;
     g3.fillText(s2, x2, y2);
     g3.fillText(s2, x2, y2);
@@ -5546,15 +5546,20 @@
     }
   };
   function hand(g3, h2, H2, m2, now, circle = false) {
-    const p2 = h2.lm.map((q2) => ({ x: q2.x * H2, y: q2.y * H2 })), S2 = h2.size * H2, T2 = tails.get(h2) || tails.set(h2, TIPS.map(() => [])).get(h2), v2 = Math.min(1, (m2?.speed || 0) / 6);
+    const A2 = h2.show ??= h2.lm.map((q2) => ({ x: q2.x, y: q2.y })), p2 = h2.lm.map((q2, i2) => {
+      const o2 = A2[i2], d2 = Math.hypot(q2.x - o2.x, q2.y - o2.y) / h2.size, k2 = d2 < 0.035 ? 0 : Math.min(0.85, d2 * 2.2);
+      o2.x += (q2.x - o2.x) * k2;
+      o2.y += (q2.y - o2.y) * k2;
+      return { x: o2.x * H2, y: o2.y * H2 };
+    }), S2 = (h2.showS = h2.showS && Math.abs(h2.showS - h2.size) < h2.size * 0.04 ? h2.showS : h2.size) * H2, T2 = tails.get(h2) || tails.set(h2, TIPS.map(() => [])).get(h2), v2 = Math.min(1, (m2?.speed || 0) / 6);
     TIPS.forEach((t2, i2) => {
       const q2 = T2[i2];
-      if (!q2.length || now - q2.at(-1).t > 0.012) q2.push({ ...p2[t2], t: now });
+      if (!q2.length || now - q2.at(-1).t > 0.012 && Math.hypot(p2[t2].x - q2.at(-1).x, p2[t2].y - q2.at(-1).y) > 0.5) q2.push({ ...p2[t2], t: now });
       while (q2.length && now - q2[0].t > 0.55) q2.shift();
       for (let k2 = 1; k2 < q2.length; k2++) {
         const a2 = 1 - (now - q2[k2].t) / 0.55;
         g3.globalAlpha = a2 * a2 * 0.85;
-        g3.strokeStyle = C2.ivory;
+        g3.strokeStyle = C2.cream;
         g3.lineWidth = 0.4 + a2 * a2 * S2 * 0.035;
         g3.lineCap = "round";
         g3.beginPath();
@@ -5574,7 +5579,7 @@
         return [-(b2.y - a2.y) / l2, (b2.x - a2.x) / l2];
       });
       g3.globalAlpha = 0.2;
-      g3.strokeStyle = C2.ink;
+      g3.strokeStyle = C2.navy;
       g3.lineWidth = S2 * 0.14;
       g3.beginPath();
       curve(g3, P2.slice(1));
@@ -5582,19 +5587,19 @@
       for (const o2 of [-1, 0, 1]) {
         const wide = [0.02, 0.075, 0.06, 0.05, 0.012];
         g3.globalAlpha = o2 ? 0.55 : 0.95;
-        g3.strokeStyle = C2.ivory;
+        g3.strokeStyle = C2.cream;
         g3.lineWidth = o2 ? w2 * 0.75 : w2 * 1.25;
         g3.beginPath();
         curve(g3, P2.map((q2, i2) => ({ x: q2.x + n2[i2][0] * S2 * wide[i2] * o2, y: q2.y + n2[i2][1] * S2 * wide[i2] * o2 })));
         g3.stroke();
       }
     }
-    const c2 = { x: h2.c.x * H2, y: h2.c.y * H2 };
+    const c2 = { x: (p2[0].x + p2[5].x + p2[9].x + p2[17].x) / 4, y: (p2[0].y + p2[5].y + p2[9].y + p2[17].y) / 4 };
     for (let i2 = 1; i2 <= 4; i2++) {
       g3.globalAlpha = 0.5 - i2 * 0.08;
       g3.lineWidth = w2 * 0.7;
       g3.beginPath();
-      const r2 = S2 * 0.085 * i2 * (1 + v2 * 0.5 * Math.sin(now * 9 - i2));
+      const r2 = S2 * 0.085 * i2 * (1 + v2 * 0.3);
       g3.arc(c2.x, c2.y, r2, 0, 7);
       g3.stroke();
     }
@@ -5630,7 +5635,7 @@
     g3.lineCap = "round";
     for (let k2 = 0; k2 < n2; k2++) {
       const o2 = k2 / (n2 - 1) * 2 - 1;
-      g3.strokeStyle = k2 % 3 ? C2.ivory : C2.rose;
+      g3.strokeStyle = k2 % 3 ? C2.cream : C2.sky;
       g3.lineWidth = 1;
       g3.globalAlpha = 0.62 - Math.abs(o2) * 0.34;
       g3.beginPath();
@@ -5641,7 +5646,7 @@
           nx = nx * 0.8 - dy / l2 * 0.2;
           ny = ny * 0.8 + dx / l2 * 0.2;
         }
-        const a2 = (now - q2.t) / life, s2 = (0.012 + 0.05 * near) * Math.sin(Math.PI * Math.min(1, Math.max(0, 1 - a2))) ** 0.7 * (1 + a2) * o2 * (1 + 0.3 * Math.sin(now * 3 + i2 * 0.12 + k2)), X2 = (q2.x + nx * s2) * H2, Y2 = (q2.y + ny * s2) * H2;
+        const a2 = (now - q2.t) / life, s2 = (0.012 + 0.05 * near) * Math.sin(Math.PI * Math.min(1, Math.max(0, 1 - a2))) ** 0.7 * (1 + a2) * o2 * (1 + 0.3 * Math.sin(q2.t * 3 + k2)), X2 = (q2.x + nx * s2) * H2, Y2 = (q2.y + ny * s2) * H2;
         if (i2 === 1 || q2.t - p2.t > 0.25) g3.moveTo(X2, Y2);
         else g3.quadraticCurveTo(lx, ly, (lx + X2) / 2, (ly + Y2) / 2);
         lx = X2;
@@ -6035,7 +6040,7 @@
         K2.forEach((m2, i2) => {
           const x2 = W2 * (0.2 + 0.76 * (i2 + 0.5) / K2.length), on2 = m2 === cur, hit = this.struck?.m === m2 && now - this.struck.t < 0.5, v2 = hit ? 1 - (now - this.struck.t) / 0.5 : 0;
           g3.globalAlpha = on2 ? 0.95 : 0.28;
-          ink(g3, on2 ? 2 : 1, C2.ivory, () => {
+          ink(g3, on2 ? 2 : 1, C2.cream, () => {
             g3.moveTo(x2, H2 * 0.12);
             g3.quadraticCurveTo(x2 + Math.sin(now * 60) * v2 * W2 * 8e-3, H2 * 0.5, x2, H2 * 0.92);
           }, 0.3);
@@ -6046,7 +6051,7 @@
       } else for (let i2 = 0; i2 < 15; i2++) {
         const y0 = H2 * (0.16 + i2 * 0.05);
         g3.globalAlpha = 0.16 + i2 * 0.012;
-        ink(g3, 1, C2.ivory, () => {
+        ink(g3, 1, C2.cream, () => {
           for (let k2 = 0; k2 <= 130; k2++) {
             const x2 = W2 * k2 / 130;
             let y2 = y0;
@@ -6061,9 +6066,9 @@
       }
       for (const d2 of this.drops) {
         const a2 = (now - d2.t) / (d2.big ? 1.9 : 1.3);
-        if (a2 < 1) rings(g3, d2.x * H2, d2.y * H2, H2 * (0.015 + a2 * (d2.big ? 0.3 : 0.13) * (0.5 + d2.vel)), d2.big ? 7 : 4, C2.ivory, (1 - a2) ** 1.5 * 0.9, 0.42);
+        if (a2 < 1) rings(g3, d2.x * H2, d2.y * H2, H2 * (0.015 + a2 * (d2.big ? 0.3 : 0.13) * (0.5 + d2.vel)), d2.big ? 7 : 4, C2.cream, (1 - a2) ** 1.5 * 0.9, 0.42);
         if (now - d2.t < 0.22) {
-          g3.fillStyle = C2.red;
+          g3.fillStyle = C2.now;
           g3.beginPath();
           g3.arc(d2.x * H2, d2.y * H2, H2 * 8e-3, 0, 7);
           g3.fill();
@@ -6178,13 +6183,13 @@
         let push = 0;
         for (const m2 of M2) {
           const d2 = this.X(i2) - m2.u;
-          push += Math.sign(d2 || 1) * Math.exp(-((d2 / 0.05) ** 2)) * Math.min(1, m2.speed / 3) * W2 * 6e-3;
+          push += Math.sign(d2 || 1) * Math.exp(-((d2 / 0.05) ** 2)) * (m2.speed < 0.5 ? 0 : Math.min(1, m2.speed / 3)) * W2 * 6e-3;
         }
-        const sway = Math.sin(now * 1.3 + i2 * 0.5) * W2 * 9e-4 + push;
-        if (v2 > 0.02) threads(g3, 7, C2.ivory, (u2) => [x2 + sway * Math.sin(Math.PI * u2), y0 + (y1 - y0) * u2, 1, 0, Math.sin(Math.PI * u2) * W2 * 0.012 * v2 * (0.7 + 0.3 * Math.cos(now * (46 + i2 * 3)))], 20, 1.1, 0.95);
+        const sway = push;
+        if (v2 > 0.02) threads(g3, 7, C2.cream, (u2) => [x2 + sway * Math.sin(Math.PI * u2), y0 + (y1 - y0) * u2, 1, 0, Math.sin(Math.PI * u2) * W2 * 0.012 * v2 * (0.7 + 0.3 * Math.cos(now * (46 + i2 * 3)))], 20, 1.1, 0.95);
         else {
           g3.globalAlpha = S2[i2] % 12 === this.now[1] % 12 ? 0.9 : 0.55;
-          ink(g3, 1 + (N2 - i2) * 0.07, C2.ivory, () => {
+          ink(g3, 1 + (N2 - i2) * 0.07, C2.cream, () => {
             g3.moveTo(x2, y0);
             g3.quadraticCurveTo(x2 + sway * 2, (y0 + y1) / 2, x2, y1);
           }, 0.3);
@@ -6192,7 +6197,7 @@
         }
       }
       if (this.last && now - this.last.t < 0.22) {
-        g3.fillStyle = C2.red;
+        g3.fillStyle = C2.now;
         g3.beginPath();
         g3.arc(this.X(this.last.i) * W2, this.last.y * H2, H2 * 9e-3, 0, 7);
         g3.fill();
@@ -6202,7 +6207,7 @@
         g3.globalAlpha = on2 ? 1 : 0.6;
         label(g3, on2 ? this.now[0] : c2[0], W2 * 0.1, y2, H2 * (on2 ? 0.085 : 0.045));
         g3.globalAlpha = on2 ? 0.9 : 0.3;
-        ink(g3, on2 ? 2 : 1, C2.ivory, () => {
+        ink(g3, on2 ? 2 : 1, C2.cream, () => {
           g3.moveTo(W2 * 0.17, y2);
           g3.lineTo(W2 * 0.225, y2);
         }, 0.3);
@@ -6255,7 +6260,8 @@
     feel(t2) {
       const r2 = this.R;
       if (this.a) {
-        this.trail.push({ x: (this.pro ? r2 : this.a).x, y: (this.pro ? r2 : this.a).y, t: t2, w: this.a.near });
+        const c2 = this.pro ? r2 : this.a, e2 = this.trail.at(-1);
+        if (c2 && (!e2 || Math.hypot(c2.x - e2.x, c2.y - e2.y) > 6e-3)) this.trail.push({ x: c2.x, y: c2.y, t: t2, w: this.a.near });
         if (this.trail.length > 200) this.trail.shift();
       }
       if (!this.v || this.s.ctx.state !== "running") return;
@@ -6311,9 +6317,9 @@
       for (let m2 = LOW; m2 <= HIGH; m2++) {
         const q2 = m2 % 12;
         if (!this.mood.scale.includes(q2) && !tones.includes(q2)) continue;
-        const c2 = tones.includes(q2), on2 = m2 === this.mel.lead && this.a || m2 === this.mel.harm && this.b, y2 = yOf(m2);
+        const c2 = tones.includes(q2), on2 = m2 === this.mel.lead && this.a && !this.a.rest || m2 === this.mel.harm && this.b && !this.b.rest, y2 = yOf(m2);
         g3.globalAlpha = on2 ? 0.95 : c2 ? 0.34 : 0.13;
-        ink(g3, on2 ? 1.8 : 1, C2.ivory, () => {
+        ink(g3, on2 ? 1.8 : 1, C2.cream, () => {
           g3.moveTo(0, y2);
           g3.lineTo(W2, y2);
         }, 0.3);
@@ -6326,7 +6332,7 @@
         const N3 = this.notes.filter((n2) => n2.i === v2), X2 = (n2) => n2.x * H2 - (now - n2.t) * W2 * 0.16;
         if (N3.length > 1) {
           g3.globalAlpha = 0.6;
-          ink(g3, 1.1, v2 ? C2.rose : C2.ivory, () => N3.forEach((n2, i2) => {
+          ink(g3, 1.1, v2 ? C2.sky : C2.cream, () => N3.forEach((n2, i2) => {
             if (!i2) return g3.moveTo(X2(n2), yOf(n2.m));
             const p2 = N3[i2 - 1], mx = (X2(p2) + X2(n2)) / 2;
             g3.bezierCurveTo(mx, yOf(p2.m), mx, yOf(n2.m), X2(n2), yOf(n2.m));
@@ -6335,9 +6341,9 @@
         for (const n2 of N3) {
           const a2 = (now - n2.t) / 2.6, r2 = H2 * (6e-3 + 0.012 * n2.p);
           g3.globalAlpha = (1 - a2) * 0.95;
-          ink(g3, 1.4, v2 ? C2.rose : C2.ivory, () => g3.arc(X2(n2), yOf(n2.m), r2, 0, 7), 0.3);
+          ink(g3, 1.4, v2 ? C2.sky : C2.cream, () => g3.arc(X2(n2), yOf(n2.m), r2, 0, 7), 0.3);
           if (now - n2.t < 0.25) {
-            g3.fillStyle = C2.red;
+            g3.fillStyle = C2.now;
             g3.beginPath();
             g3.arc(X2(n2), yOf(n2.m), r2 * 0.6, 0, 7);
             g3.fill();
@@ -6354,14 +6360,14 @@
         if (!s2) continue;
         const d2 = ax - xOf(m2), on2 = cur !== null && Math.abs(cur - m2) < 0.5;
         g3.globalAlpha = on2 ? 0.95 : q2 ? 0.22 : 0.5;
-        ink(g3, on2 ? 2 : 1, C2.ivory, () => g3.ellipse(ax, H2 * 0.5, d2, H2 * 0.62, 0, Math.PI * 0.68, Math.PI * 1.32), 0.3);
+        ink(g3, on2 ? 2 : 1, C2.cream, () => g3.ellipse(ax, H2 * 0.5, d2, H2 * 0.62, 0, Math.PI * 0.68, Math.PI * 1.32), 0.3);
         if (!q2 || on2) {
           g3.globalAlpha = on2 ? 1 : 0.8;
           label(g3, noteName(m2), xOf(m2), H2 * 0.94, H2 * (on2 ? 0.05 : 0.032));
         }
       }
       g3.globalAlpha = 1;
-      ink(g3, 4, C2.ivory, () => {
+      ink(g3, 4, C2.cream, () => {
         g3.moveTo(ax, H2 * 0.06);
         g3.lineTo(ax, H2 * 0.9);
       }, 0.5);
@@ -6369,7 +6375,7 @@
       for (let i2 = 0; i2 < 24; i2++) {
         g3.globalAlpha = i2 / 24 < v2 ? 0.95 : 0.25;
         const y2 = H2 * (0.86 - 0.72 * i2 / 23);
-        ink(g3, i2 / 24 < v2 ? 2 : 1, C2.ivory, () => {
+        ink(g3, i2 / 24 < v2 ? 2 : 1, C2.cream, () => {
           g3.moveTo(lx, y2);
           g3.lineTo(lx + W2 * (0.012 + 0.03 * i2 / 24), y2);
         }, 0.3);
@@ -6378,7 +6384,7 @@
       silk(g3, this.trail, H2, now, 1.4, v2);
       for (const h2 of hands2) hand(g3, h2, H2, this.M.get(h2.id), now);
       if (cur !== null) {
-        g3.fillStyle = C2.red;
+        g3.fillStyle = C2.now;
         g3.beginPath();
         g3.arc(r2.x * H2, r2.y * H2, H2 * 8e-3, 0, 7);
         g3.fill();
@@ -6397,7 +6403,7 @@
   var MAX = 14;
   var GRAB = 0.1;
   var pc3 = (v2) => Math.round(v2 * 100) + "%";
-  var tone = (m2) => [C2.ivory, C2.blush, C2.rose][m2 % 3];
+  var tone = (m2) => [C2.cream, C2.ice, C2.sky][m2 % 3];
   var Playground = class {
     constructor(sound2) {
       this.s = sound2;
@@ -6654,7 +6660,7 @@
         const q2 = P2(s2.at);
         rings(g3, q2[0], q2[1], H2 * (0.02 + age * 0.13 * (0.4 + s2.amp)), 5, c2, (1 - age / 0.9) * 0.8);
         if (age < 0.25) {
-          g3.fillStyle = C2.red;
+          g3.fillStyle = C2.now;
           g3.beginPath();
           g3.arc(q2[0], q2[1], H2 * 8e-3, 0, 7);
           g3.fill();
@@ -6671,7 +6677,7 @@
       for (const h2 of hands2) {
         hand(g3, h2, H2, h2, now);
         const st2 = this.h.get(h2.id);
-        if (st2?.pinch) rings(g3, st2.p.x * H2, st2.p.y * H2, H2 * 0.03, 3, C2.ivory, 1);
+        if (st2?.pinch) rings(g3, st2.p.x * H2, st2.p.y * H2, H2 * 0.03, 3, C2.cream, 1);
       }
       for (const s2 of this.strings) this.line(g3, s2, H2, now);
       if (this.draft) this.line(g3, this.draft, H2, now, true);
@@ -6679,7 +6685,7 @@
       for (const p2 of this.sparks) {
         const a2 = now - p2.t;
         g3.globalAlpha = 1 - a2 / p2.life;
-        g3.fillStyle = C2.ivory;
+        g3.fillStyle = C2.cream;
         g3.beginPath();
         g3.arc((p2.x + p2.vx * a2) * H2, (p2.y + p2.vy * a2 + 0.35 * a2 * a2) * H2, H2 * 28e-4, 0, 7);
         g3.fill();
@@ -6696,19 +6702,53 @@
   // src/home.js
   var ART = { water: "piano", harp: "harp", theremin: "hand", play: "guitar" };
   var NOTES = { water: [60, 67], harp: [69, 76], theremin: [64, 71], play: [52, 59] };
+  var PITCH = 3.5;
+  function etch(a2, d2) {
+    const c2 = a2.pic, W2 = c2.clientWidth, H2 = c2.clientHeight, key = W2 + "x" + H2;
+    if (!W2 || !a2.ready || a2.key === key) return;
+    a2.key = key;
+    c2.width = W2 * d2;
+    c2.height = H2 * d2;
+    const n2 = Math.round(W2 / PITCH), h2 = Math.round(H2 / 1.5), t2 = Object.assign(document.createElement("canvas"), { width: n2, height: h2 }), q2 = t2.getContext("2d", { willReadFrequently: true });
+    q2.imageSmoothingQuality = "high";
+    q2.drawImage(a2.img, 0, 0, n2, h2);
+    const P2 = q2.getImageData(0, 0, n2, h2).data, g3 = c2.getContext("2d"), w2 = W2 / n2, sy = H2 / (h2 - 1);
+    g3.setTransform(d2, 0, 0, d2, 0, 0);
+    const cut = a2.k === "theremin";
+    if (!cut) {
+      g3.fillStyle = C2.navy;
+      g3.fillRect(0, 0, W2, H2);
+    }
+    g3.fillStyle = cut ? C2.cream : C2.ice;
+    g3.beginPath();
+    for (let x2 = 0; x2 < n2; x2++) {
+      const m2 = (x2 + 0.5) * w2, v2 = (y2) => {
+        const k2 = P2[(y2 * n2 + x2) * 4] / 255;
+        return cut && k2 < 0.06 ? 0 : Math.max(cut ? 0.2 : 0.09, k2 * 0.98) * w2 / 2;
+      };
+      g3.moveTo(m2 - v2(0), 0);
+      for (let y2 = 1; y2 < h2; y2++) g3.lineTo(m2 - v2(y2), y2 * sy);
+      for (let y2 = h2 - 1; y2 >= 0; y2--) g3.lineTo(m2 + v2(y2), y2 * sy);
+      g3.closePath();
+    }
+    g3.fill();
+  }
   function startHome(root, getSound2) {
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches, cv2 = root.querySelector("canvas"), g3 = cv2.getContext("2d");
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches, cv2 = root.querySelector("#cords"), g3 = cv2.getContext("2d");
     let raf2 = 0, paused = false, last = null, pt2 = 0;
     const A2 = [...root.querySelectorAll("[data-go]")].map((el3, i2) => {
-      const k2 = el3.dataset.go, img = el3.querySelector("img");
+      const k2 = el3.dataset.go, img = new Image(), pic = el3.querySelector("canvas");
       asset.url(`art/${ART[k2]}.webp`, "image/webp").then((u2) => {
         img.src = u2;
       }).catch(console.error);
-      img.onload = () => {
+      img.onload = () => img.decode().catch(() => {
+      }).then(() => {
+        it2.ready = true;
         place();
         once();
-      };
-      return { el: el3, img, k: k2, i: i2, ang: 0, vel: 0, cords: [{ amp: 0, t: 0 }, { amp: 0, t: 0 }] };
+      });
+      const it2 = { el: el3, img, pic, k: k2, i: i2, ang: 0, vel: 0, cords: [{ amp: 0, t: 0 }, { amp: 0, t: 0 }] };
+      return it2;
     });
     let rail = 0;
     function place() {
@@ -6723,6 +6763,7 @@
         a2.top = o2.offsetTop;
         a2.w = a2.k === "theremin" ? o2.offsetWidth * 0.2 : o2.offsetWidth * 0.72;
         a2.len = a2.top - rail;
+        etch(a2, d2);
         o2.style.transformOrigin = `50% ${-a2.len}px`;
       }
     }
@@ -6760,22 +6801,21 @@
     function draw(ms2) {
       const W2 = cv2.clientWidth, H2 = cv2.clientHeight;
       g3.clearRect(0, 0, W2, H2);
-      g3.fillStyle = C2.ink;
+      g3.fillStyle = C2.cream;
       g3.fillRect(0, rail - 2, W2, 4);
       for (const a2 of A2) {
         if (!still) {
-          const breeze = Math.sin(ms2 / 2300 + a2.i * 1.7) * 35e-7;
-          a2.vel += -a2.ang * 11e-4 * (420 / Math.max(160, a2.len + a2.el.offsetHeight / 2)) + breeze;
+          a2.vel += -a2.ang * 11e-4 * (420 / Math.max(160, a2.len + a2.el.offsetHeight / 2));
           a2.vel *= 0.982;
           a2.ang = Math.max(-0.045, Math.min(0.045, a2.ang + a2.vel));
+          if (Math.abs(a2.ang) < 4e-4 && Math.abs(a2.vel) < 4e-5) a2.ang = a2.vel = 0;
         }
-        a2.el.style.transform = `rotate(${a2.ang}rad)`;
         ends(a2).forEach(([x0, y0, x1, y1], j2) => {
           const q2 = a2.cords[j2], age = (ms2 - q2.t) / 1e3, amp = q2.amp * Math.exp(-age * 2.2), l2 = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / l2, ny = (x1 - x0) / l2, m2 = amp > 0.3 ? 5 : 1;
           for (let k2 = 0; k2 < m2; k2++) {
             const o2 = m2 > 1 ? amp * Math.sin(age * 70 + k2 * 1.1) * 2 : 0;
             g3.globalAlpha = m2 > 1 ? 0.45 : 0.9;
-            g3.strokeStyle = C2.ink;
+            g3.strokeStyle = C2.cream;
             g3.lineWidth = 1.3;
             g3.beginPath();
             g3.moveTo(x0, y0);
@@ -6784,7 +6824,7 @@
           }
           g3.globalAlpha = 1;
         });
-        g3.fillStyle = C2.ink;
+        g3.fillStyle = C2.cream;
         g3.beginPath();
         g3.arc(a2.x, rail, 5, 0, 7);
         g3.fill();
@@ -6870,19 +6910,19 @@
       g3.lineWidth = 1;
       for (let m2 = Math.ceil(this.lo); m2 <= this.hi; m2++) {
         g3.globalAlpha = m2 % 12 ? 0.16 : 0.55;
-        g3.fillStyle = C2.ivory;
+        g3.fillStyle = C2.cream;
         g3.fillRect(0, y2(m2), W2 - 42, 1);
         g3.globalAlpha = 1;
-        if (m2 % 12 === 0) text(g3, noteName(m2), W2 - 8, y2(m2), 14, C2.ivory, "right");
+        if (m2 % 12 === 0) text(g3, noteName(m2), W2 - 8, y2(m2), 14, C2.cream, "right");
       }
       for (const n2 of ns2) {
         const len = n2.soft ? 0.25 : 0.35 + n2.vel * 0.8, x0 = x2(n2.t), x1 = Math.min(W2 - 42, x2(n2.t + len));
         if (x1 < 0 || n2.m < this.lo - 1 || n2.m > this.hi + 1) continue;
-        g3.fillStyle = n2.soft ? C2.sage : C2.rose;
+        g3.fillStyle = n2.soft ? C2.steel : C2.sky;
         const h2 = n2.soft ? 2 : 3 + n2.vel * 4;
         g3.fillRect(x0, y2(n2.m) - h2 / 2, Math.max(2, x1 - x0), h2);
         if (now - n2.t < 0.3 && !n2.soft) {
-          g3.fillStyle = C2.red;
+          g3.fillStyle = C2.now;
           g3.beginPath();
           g3.arc(x1, y2(n2.m), 4.5, 0, 7);
           g3.fill();
@@ -6912,8 +6952,8 @@
           const v2 = r2 ? r2[i2] * Math.sin(Math.PI * (i2 + 0.5) / BANDS) ** 0.5 : 0, x2 = inset + (W2 - 2 * inset) * i2 / (BANDS - 1);
           i2 ? g3.lineTo(x2, y2 - v2 * up) : g3.moveTo(x2, y2 - v2 * up);
         }
-        g3.fillStyle = C2.bottle;
-        g3.strokeStyle = j2 ? j2 < 7 ? C2.rose : C2.sage : C2.ivory;
+        g3.fillStyle = C2.navy;
+        g3.strokeStyle = j2 ? j2 < 7 ? C2.sky : C2.steel : C2.cream;
         g3.lineWidth = j2 ? 1 : 2;
         g3.globalAlpha = 1;
         g3.fill();
@@ -6927,7 +6967,7 @@
         const a2 = i2 / 12 * 6.2832 - 1.5708;
         return [cx + Math.cos(a2) * r2, cy + Math.sin(a2) * r2];
       };
-      g3.strokeStyle = C2.ivory;
+      g3.strokeStyle = C2.cream;
       g3.lineWidth = 1;
       for (const r2 of [1, 0.82, 0.64, 0.46]) {
         g3.globalAlpha = 0.28;
@@ -6951,26 +6991,26 @@
         const e2 = this.pc[p2], q2 = pt2(i2, R2 * 0.82);
         g3.beginPath();
         g3.arc(q2[0], q2[1], 3 + e2 * R2 * 0.13, 0, 7);
-        g3.fillStyle = e2 > 0.12 ? C2.ivory : C2.sage;
+        g3.fillStyle = e2 > 0.12 ? C2.cream : C2.steel;
         g3.fill();
-        g3.strokeStyle = C2.ivory;
+        g3.strokeStyle = C2.cream;
         g3.stroke();
         const l2 = pt2(i2, R2 + 11);
-        text(g3, noteName(60 + p2).replace(/\d/, ""), l2[0], l2[1], 14, C2.ivory);
+        text(g3, noteName(60 + p2).replace(/\d/, ""), l2[0], l2[1], 14, C2.cream);
       });
       const n2 = this.notes.findLast((n3) => !n3.soft);
-      if (n2 && now - n2.t < 2.5) text(g3, noteName(n2.m), cx, cy, R2 * 0.42, C2.ivory, "center", FONT);
+      if (n2 && now - n2.t < 2.5) text(g3, noteName(n2.m), cx, cy, R2 * 0.42, C2.cream, "center", FONT);
     }
     log(g3, W2, H2, l2) {
       const fs2 = clamp(H2 / 14.5, 12, 15), n2 = Math.floor((H2 - fs2 * 4.4) / (fs2 * 1.5)), L2 = l2.log.slice(-n2);
       g3.font = fs2 + "px " + FONT;
-      text(g3, `手 ${l2.hands}`, 14, fs2 * 1.5, fs2 * 1.35, C2.ivory, "left", TITLE);
-      text(g3, `弦 ${l2.strings}`, W2 * 0.36, fs2 * 1.5, fs2 * 1.35, C2.ivory, "left", TITLE);
-      text(g3, `${l2.ms} ms`, W2 - 12, fs2 * 1.5, fs2, C2.blush, "right");
+      text(g3, `手 ${l2.hands}`, 14, fs2 * 1.5, fs2 * 1.35, C2.cream, "left", TITLE);
+      text(g3, `弦 ${l2.strings}`, W2 * 0.36, fs2 * 1.5, fs2 * 1.35, C2.cream, "left", TITLE);
+      text(g3, `${l2.ms} ms`, W2 - 12, fs2 * 1.5, fs2, C2.ice, "right");
       L2.forEach((e2, i2) => {
         g3.globalAlpha = 0.45 + 0.55 * (i2 + 1) / L2.length;
-        text(g3, e2.a, 14, fs2 * (3.7 + i2 * 1.5), fs2, C2.blush, "left");
-        text(g3, e2.b, W2 * 0.5, fs2 * (3.7 + i2 * 1.5), fs2, C2.ivory, "left");
+        text(g3, e2.a, 14, fs2 * (3.7 + i2 * 1.5), fs2, C2.ice, "left");
+        text(g3, e2.b, W2 * 0.5, fs2 * (3.7 + i2 * 1.5), fs2, C2.cream, "left");
       });
       g3.globalAlpha = 1;
     }
@@ -7261,7 +7301,7 @@
       g2.drawImage(cam.source, 0, 0, W2, H2);
       g2.restore();
     } else {
-      g2.fillStyle = C2.pine;
+      g2.fillStyle = C2.deep;
       g2.fillRect(0, 0, W2, H2);
     }
     inst.draw(g2, W2, H2, hands, performance.now() / 1e3, asp);
