@@ -5382,7 +5382,7 @@
     }
     get source() {
       if (!this.rot) return this.video;
-      const v2 = this.video, side = this.rot % 180, w2 = side ? v2.videoHeight : v2.videoWidth, h2 = side ? v2.videoWidth : v2.videoHeight, c2 = this.cv;
+      const v2 = this.video, side2 = this.rot % 180, w2 = side2 ? v2.videoHeight : v2.videoWidth, h2 = side2 ? v2.videoWidth : v2.videoHeight, c2 = this.cv;
       if (c2.width !== w2 || c2.height !== h2) {
         c2.width = w2;
         c2.height = h2;
@@ -5790,6 +5790,9 @@
     get stepSec() {
       return 60 / this.mood.bpm / 4 / this.set.tempo;
     }
+    get bar() {
+      return "第 " + (Math.floor(this.k / STEPS) % this.mood.chords.length + 1) + " 個";
+    }
     controls() {
       return this.pro ? [MODE, MOOD] : [MODE, MOOD, TEMPO, BACK];
     }
@@ -5807,13 +5810,15 @@
         if (h2.seen) this.M.get(h2.id).update(h2, t2, asp);
       }
       const on2 = hands2.map((h2) => this.M.get(h2.id)).filter((m2) => m2.P.length && m2.age > 0.15);
-      this.a = on2.find((m2) => m2.id === this.a?.id) || on2.reduce((p2, m2) => !p2 || m2.size > p2.size ? m2 : p2, null);
-      this.b = on2.find((m2) => m2 !== this.a) || null;
-      const s2 = [...on2].sort((p2, q2) => p2.x - q2.x);
-      this.R = s2.at(-1) || null;
-      this.L = s2.length > 1 ? s2[0] : null;
+      const pair = on2.length > 1 && this.L && on2.includes(this.R) && on2.includes(this.L) ? [this.L, this.R] : [...on2].sort((p2, q2) => p2.x - q2.x);
+      this.R = this.a = pair.at(-1) || null;
+      this.L = this.b = pair.length > 1 ? pair[0] : null;
       this.feel?.(t2, on2);
     }
+    both(f2, unit = "") {
+      return !this.a ? "" : this.b ? `左 ${f2(this.b)}　右 ${f2(this.a)}` : f2(this.a) + unit;
+    }
+    // 兩手各自的數字
     get vol() {
       return this.L ? clamp(this.L.h * 1.1) : 0.7;
     }
@@ -5876,7 +5881,11 @@
       this.M.clear();
     }
   };
-  var palms = (v2) => v2.toFixed(1) + " 掌／秒";
+  var UNIT = " 掌／秒";
+  var num = (v2) => v2.toFixed(1);
+  var palms = (v2) => num(v2) + UNIT;
+  var ONE = "只放一隻手時，用左手或右手都可以，它會被當成右手。";
+  var PALM = "「掌／秒」是手每秒移動幾個手掌的長度。位置都看手掌中心，不看指尖。";
   var pct = (v2) => Math.round(v2 * 100) + "%";
   var Voice = class {
     constructor(sound2, type) {
@@ -5956,7 +5965,7 @@
       return this.s.loadPiano();
     }
     help() {
-      return this.pro ? ["右手左右移動選音，畫面上的直線就是每個音的位置。", "右手往下一沉、停住，就敲出那個音；沉得越快越大聲。", "左手越高，整體越大聲；左手放到底就是弱音。"] : ["手像在水面下撥動：每滑過大約一個手掌的距離，就濺起一個音。停下來就安靜。", "手越高音越高；兩隻手一起時，左邊的手負責低音。", "往下一沉再停住，會敲出整個和弦。握拳是休息。"];
+      return this.pro ? ["右手左右移動選音，畫面上的直線就是每個音的位置。", "右手往下一沉、停住，就敲出那個音；沉得越快越大聲。", "左手越高，整體越大聲；左手放到底就是弱音。沒有左手時音量固定。", ONE, PALM] : ["兩隻手都會彈，各彈各的：每滑過大約一個手掌的距離就彈一個音，停下來就安靜。", "手越高音越高。兩手一起時，右手彈高音區，左手彈低音區。", "右手畫圓，每個音後面會多一個回聲。在哪裡畫、順時針或逆時針都可以，圓心由系統找，標成畫面上的＋。", "任何一隻手往下一沉再停住，會敲出整個和弦。哪隻手握拳，哪隻手就休息。", ONE, PALM];
     }
     drop(m2, vel, mo2, big) {
       this.s.playPiano(m2, clamp(vel, 0.12, 1), { pan: (mo2.u - 0.5) * 0.7 });
@@ -6030,8 +6039,8 @@
     }
     read() {
       const m2 = this.a, r2 = this.R;
-      if (this.pro) return [["左右", r2 ? noteName(this.keyAt(r2.u)) : "", "右手的左右位置決定音高", r2?.u], ["下沉", r2 ? palms(Math.max(0, r2.peak)) : "", "往下揮再停住才會響，越快越大聲", r2 ? r2.peak / 14 : 0], ["音量", pct(this.vol), "左手越高越大聲；沒有左手時固定七成", this.vol]];
-      return [["速度", m2 ? palms(m2.speed) : "", "手每移動約一個手掌就一個音，越快越密、越大聲", m2 ? m2.speed / 9 : 0], ["高度", this.last && m2 ? noteName(this.last) : "", "以手掌中心為準，越高音越高", m2?.h], ["圓度", m2 ? pct(m2.round) : "", "看最近一秒畫得多圓，越圓越多回聲", m2?.round], ["和弦", this.mood.chords.length ? "第 " + (Math.floor(this.k / 16) % this.mood.chords.length + 1) + " 個" : "", "每小節自動換，所有音都落在裡面", this.k % 16 / 16]];
+      if (this.pro) return [["左右", r2 ? noteName(this.keyAt(r2.u)) : "", "手掌的左右位置決定音高", r2?.u, "右手"], ["下沉", r2 ? palms(Math.max(0, r2.peak)) : "", "往下揮再停住才會響，越快越大聲", r2 ? r2.peak / 14 : 0, "右手"], ["音量", pct(this.vol), "越高越大聲；沒有左手時固定七成", this.vol, "左手"]];
+      return [["速度", this.both((q2) => num(q2.speed), UNIT), "每移動約一個手掌彈一個音，越快越密、越大聲", m2 ? m2.speed / 9 : 0, "兩手各自"], ["高度", this.both((q2) => this.st[q2.id]?.m ? noteName(this.st[q2.id].m) : "－"), "越高音越高；右手管高音，左手管低音", m2?.h, "兩手各自"], ["圓度", m2 ? pct(m2.round) : "", "最近一秒畫的路線越接近圓，回聲越多", m2?.round, "右手"], ["和弦", this.bar, "每小節換一次，和手無關", this.k % 16 / 16, "自動"]];
     }
     draw(g3, W2, H2, hands2, now) {
       this.drops = this.drops.filter((d2) => now - d2.t < 2.4);
@@ -6097,7 +6106,7 @@
       return Promise.resolve();
     }
     help() {
-      return this.pro ? ["左手的高度選和弦，畫面左邊就是六個和弦的位置。左手張開會加上七度音。", "右手掃過哪一條弦，那條就響，掃得越快越大聲。", "右手越高聲音越亮，越低越暗。握拳把弦悶住。"] : ["左右揮過去，掃到的弦就會響。手停著不會出聲。", "慢慢經過是風聲，快快掃過是撥弦。", "和弦自己會走，弦也跟著換音，所以怎麼掃都合。握拳把弦悶住。"];
+      return this.pro ? ["左手的高度選和弦，畫面左邊就是六個和弦的位置。左手張開會加上七度音。左手離開時，停在上一個和弦。", "右手左右掃，掃過哪一條弦，那條就響，掃得越快越大聲。右手離鏡頭越近也越大聲。", "右手越高聲音越亮，越低越暗。右手握拳把弦悶住。", ONE, PALM] : ["兩隻手都能撥，做法一樣：左右揮過去，掃到的弦就會響。手停著不會出聲。", "慢慢經過是風聲，快快掃過是撥弦。", "哪隻手撥的，就看那隻手的高度：越高聲音越亮。", "和弦自己會走，弦也跟著換音，所以怎麼掃都合。任何一隻手握拳會把弦悶住。", PALM];
     }
     fresh() {
     }
@@ -6173,8 +6182,9 @@
       this.last = { i: i2, n: n2, t: performance.now() / 1e3, y: m2.y };
     }
     read() {
-      const m2 = this.pro ? this.R : this.a, sp = ["速度", m2 ? palms(m2.speed) : "", this.pro ? "右手掃過弦的快慢就是大小聲" : "慢於 1 是風聲，再快就是撥弦，越快越大聲", m2 ? m2.speed / 9 : 0], hi2 = ["高度", m2 ? pct(m2.h) : "", "以手掌中心為準，越高聲音越亮", m2?.h], pos2 = ["左右", this.last ? noteName(this.last.n) : "", "每條弦一個音，左低右高", m2?.u];
-      return this.pro ? [["和弦", this.now[0], "左手高度選和弦，張開手加七度", this.L?.h ?? 0], pos2, sp, hi2] : [pos2, sp, hi2, ["和弦", "第 " + (Math.floor(this.k / 16) % this.mood.chords.length + 1) + " 個", "每小節自動換，十七條弦一起重調", this.k % 16 / 16]];
+      const m2 = this.a, r2 = this.R, last = this.last ? noteName(this.last.n) : "";
+      if (this.pro) return [["和弦", this.now[0], "手越高，和弦越往上選；張開手加七度", this.L?.h ?? 0, "左手"], ["左右", last, "掃過哪條弦哪條響，左低右高", r2?.u, "右手"], ["速度", r2 ? palms(r2.speed) : "", "掃得越快越大聲，離鏡頭近也更大聲", r2 ? r2.speed / 9 : 0, "右手"], ["高度", r2 ? pct(r2.h) : "", "越高聲音越亮，不影響音高", r2?.h, "右手"]];
+      return [["左右", last, "掃過哪條弦哪條響，左低右高", m2?.u, "兩手都可"], ["速度", this.both((q2) => num(q2.speed), UNIT), "約 1 以下是風聲，再快是撥弦，越快越大聲", m2 ? m2.speed / 9 : 0, "兩手各自"], ["高度", this.both((q2) => pct(q2.h)), "越高聲音越亮，不影響音高", m2?.h, "兩手各自"], ["和弦", this.bar, "每小節換一次，和手無關", this.k % 16 / 16, "自動"]];
     }
     draw(g3, W2, H2, hands2, now) {
       const S2 = this.strings, M2 = [...this.M.values()].filter((m2) => m2.P.length);
@@ -6240,7 +6250,7 @@
       return this.pro ? [MODE, super.controls()[1], { k: "snap", label: "音準輔助", range: [0, 1, 0.05], show: pct }] : super.controls();
     }
     help() {
-      return this.pro ? ["右手靠近右邊的天線，音就變高；離開就變低。中間是連續的，沒有格子。", "左手抬高變大聲，放到底就沒有聲音。", "手輕輕抖就是顫音。「音準輔助」會把音往最近的音階拉一點，調到 0% 就完全靠自己。"] : ["手放進畫面就開始唱：越高音越高，揮得越快音越密，慢慢移就是長音。", "畫圓會變成連綿的歌聲和顫音，直來直往會變成一顆一顆的音。", "靠近鏡頭更大聲、更亮。加上第二隻手會唱和聲。握拳是休息。"];
+      return this.pro ? ["右手靠近右邊的天線，音就變高；離開就變低。中間是連續的，沒有格子。", "左手抬高變大聲，放到底就沒有聲音。沒有左手時音量固定。", "右手輕輕抖就是顫音；右手越張開聲音越亮，握拳停住。", "「音準輔助」會把音往最近的音階拉一點，調到 0% 就完全靠自己。", ONE, PALM] : ["右手唱旋律，左手唱和聲。兩手都是越高音越高。", "右手揮得越快，旋律的音越密；慢慢移就是長音。", "兩手各自看自己畫得圓不圓：畫圓會連綿、有顫音，直來直往會變成一顆一顆的音。在哪裡畫、順時針或逆時針都可以，圓心由系統找，標成畫面上的＋。", "哪隻手靠近鏡頭，那隻手的聲音就更大聲、更亮。哪隻手握拳，哪隻手就休息。", ONE, PALM];
     }
     load() {
       this.v ??= [new Voice(this.s, "lead"), new Voice(this.s, "harm")];
@@ -6306,9 +6316,12 @@
     }
     read() {
       const m2 = this.a, r2 = this.R;
-      if (this.pro) return [["音高", r2 ? noteName(Math.round(this.free)) + (Math.abs(this.free - Math.round(this.free)) > 0.12 ? this.free > Math.round(this.free) ? " 偏高" : " 偏低" : "") : "", "右手離右邊天線越近越高，連續不分格", r2?.u], ["音量", pct(this.vol), "左手越高越大聲；沒有左手時固定七成", this.vol], ["音色", r2 ? pct(r2.open) : "", "右手越張開越亮，握拳停住", r2?.open]];
-      const n2 = m2 ? m2.speed > 3.2 ? "十六分音符" : m2.speed > 0.7 ? "八分音符" : "長音" : "";
-      return [["高度", this.mel.lead && m2 ? noteName(this.mel.lead) : "", "以手掌中心為準，越高音越高", m2?.h], ["速度", m2 ? palms(m2.speed) : "", n2 ? "現在是" + n2 + "：慢於 0.7 長音，快於 3.2 最密" : "慢於 0.7 是長音，快於 3.2 最密", m2 ? m2.speed / 9 : 0], ["圓度", m2 ? pct(m2.round) : "", "以最近一秒畫的圈心為中心，越圓越連綿、顫音越深", m2?.round], ["遠近", m2 ? pct(m2.near) : "", "看手掌在畫面裡多大，越近越大聲、越亮", m2?.near]];
+      if (this.pro) return [["音高", r2 ? noteName(Math.round(this.free)) + (Math.abs(this.free - Math.round(this.free)) > 0.12 ? this.free > Math.round(this.free) ? " 偏高" : " 偏低" : "") : "", "離右邊天線越近越高，連續不分格", r2?.u, "右手"], ["音量", pct(this.vol), "越高越大聲；沒有左手時固定七成", this.vol, "左手"], ["音色", r2 ? pct(r2.open) : "", "手越張開越亮，握拳停住", r2?.open, "右手"]];
+      const nn2 = (q2) => {
+        const n3 = q2 === m2 ? this.mel.lead : this.mel.harm;
+        return n3 ? noteName(n3) : "－";
+      }, n2 = m2 ? m2.speed > 3.2 ? "，現在是十六分音符" : m2.speed > 0.7 ? "，現在是八分音符" : "，現在是長音" : "";
+      return [["高度", this.both(nn2), "越高音越高；右手唱旋律，左手唱和聲", m2?.h, "兩手各自"], ["速度", m2 ? palms(m2.speed) : "", "揮得越快，旋律的音越密" + n2, m2 ? m2.speed / 9 : 0, "右手"], ["圓度", this.both((q2) => pct(q2.round)), "最近一秒畫的路線越接近圓，越連綿、顫音越深", m2?.round, "兩手各自"], ["遠近", this.both((q2) => pct(q2.near)), "離鏡頭越近越大聲、越亮", m2?.near, "兩手各自"]];
     }
     draw(g3, W2, H2, hands2, now) {
       this.trail = this.trail.filter((p2) => now - p2.t < 2);
@@ -6422,7 +6435,7 @@
       { act: "undo", label: "移除上一條" },
       { act: "clear", label: "全部清除" }
     ];
-    help = () => ["兩隻手都捏住拇指和食指，往兩邊拉，會拉出一條弦。越長音越低。", "先放開一隻手，另一隻手還捏著：這時可以一邊拉、一邊用空著的手撥，音會跟著滑。", "兩手都捏著的時候，用中指往拇指勾一下也會響。", "全部鬆開，弦就留在空中。捏住任何一端，可以再拉再彈。"];
+    help = () => ["兩隻手都捏住拇指和食指，往兩邊拉，會拉出一條弦。越長音越低。", "先放開一隻手，另一隻手還捏著：這時一手拉、一手撥，左右手怎麼分都可以，音會跟著滑。", "兩手都捏著的時候，任何一隻手用中指往拇指勾一下也會響。", "全部鬆開，弦就留在空中。捏住任何一端，可以再拉再彈。"];
     load() {
       return Promise.resolve();
     }
@@ -6634,7 +6647,7 @@
     }
     read() {
       const s2 = [...this.h.values()].find((k2) => k2.hold)?.hold.s || this.draft || this.strings.at(-1), L2 = s2 ? dist(s2.a, s2.b) : 0;
-      return [["長度", s2 ? noteName(s2.m) : "", "弦越長音越低，長一倍低八度", L2 / 1.6], ["撥弦", s2?.amp ? pc3(s2.amp) : "", "指尖劃過弦的速度就是大小聲", s2?.amp || 0], ["捏合", s2 ? "" + this.strings.length + " 條" : "", "拇指碰到食指算捏住，張開算放手", this.strings.length / MAX]];
+      return [["長度", s2 ? noteName(s2.m) : "", "捏住的兩端離越遠，音越低；長一倍低八度", L2 / 1.6, "兩手之間"], ["撥弦", s2?.amp ? pc3(s2.amp) : "", "沒捏著弦的手，任何指尖劃過弦都會響，越快越大聲", s2?.amp || 0, "任一手"], ["捏合", s2 ? "" + this.strings.length + " 條" : "", "拇指碰到食指是捏住，張開是放手；兩手同時捏會拉出新弦", this.strings.length / MAX, "任一手"]];
     }
     line(g3, s2, H2, now, draft) {
       const a2 = s2.a, b2 = s2.b, L2 = dist(a2, b2) || 1e-6, nx = -(b2.y - a2.y) / L2, ny = (b2.x - a2.x) / L2, age = now - s2.t, e2 = s2.amp * Math.exp(-age * 2.2), c2 = tone(s2.m);
@@ -6734,125 +6747,30 @@
     g3.fill();
   }
   function startHome(root, getSound2) {
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches, cv2 = root.querySelector("#cords"), g3 = cv2.getContext("2d");
-    let raf2 = 0, paused = false, last = null, pt2 = 0;
-    const A2 = [...root.querySelectorAll("[data-go]")].map((el3, i2) => {
-      const k2 = el3.dataset.go, img = new Image(), pic = el3.querySelector("canvas");
+    let paused = false;
+    const A2 = [...root.querySelectorAll("[data-go]")].map((el3) => {
+      const k2 = el3.dataset.go, a2 = { k: k2, img: new Image(), pic: el3.querySelector("canvas") };
       asset.url(`art/${ART[k2]}.webp`, "image/webp").then((u2) => {
-        img.src = u2;
+        a2.img.src = u2;
       }).catch(console.error);
-      img.onload = () => img.decode().catch(() => {
+      a2.img.onload = () => a2.img.decode().catch(() => {
       }).then(() => {
-        it2.ready = true;
+        a2.ready = true;
         place();
-        once();
       });
-      const it2 = { el: el3, img, pic, k: k2, i: i2, ang: 0, vel: 0, cords: [{ amp: 0, t: 0 }, { amp: 0, t: 0 }] };
-      return it2;
+      el3.addEventListener("pointerenter", (e2) => {
+        const s2 = getSound2();
+        if (e2.pointerType !== "touch" && !paused && s2?.ctx.state === "running") NOTES[k2].forEach((n2, i2) => s2.playString(n2, 0.4, { kind: k2 === "play" ? "nylon" : "harp", t: s2.now + i2 * 0.09 }));
+      });
+      return a2;
     });
-    let rail = 0;
-    function place() {
-      const r2 = root.getBoundingClientRect(), d2 = Math.min(devicePixelRatio || 1, 2);
-      cv2.width = r2.width * d2;
-      cv2.height = r2.height * d2;
-      g3.setTransform(d2, 0, 0, d2, 0, 0);
-      rail = parseFloat(getComputedStyle(root).getPropertyValue("--rail")) / 100 * r2.height;
-      for (const a2 of A2) {
-        const o2 = a2.el;
-        a2.x = o2.offsetLeft + o2.offsetWidth / 2;
-        a2.top = o2.offsetTop;
-        a2.w = a2.k === "theremin" ? o2.offsetWidth * 0.2 : o2.offsetWidth * 0.72;
-        a2.len = a2.top - rail;
-        etch(a2, d2);
-        o2.style.transformOrigin = `50% ${-a2.len}px`;
-      }
-    }
-    const ends = (a2) => [-1, 1].map((s2) => {
-      const x2 = s2 * a2.w / 2, y2 = a2.len + 3, c2 = Math.cos(a2.ang), n2 = Math.sin(a2.ang);
-      return [a2.x, rail, a2.x + x2 * c2 - y2 * n2, rail + x2 * n2 + y2 * c2];
-    });
-    root.addEventListener("pointermove", (e2) => {
-      const r2 = root.getBoundingClientRect(), p2 = [e2.clientX - r2.left, e2.clientY - r2.top], now = performance.now();
-      if (last && now - pt2 < 120) {
-        const vx = p2[0] - last[0];
-        for (const a2 of A2) {
-          const near = Math.exp(-(((p2[0] - a2.x) / (a2.el.offsetWidth * 0.8)) ** 2));
-          if (!still) a2.vel += Math.max(-40, Math.min(40, vx)) * near * 22e-6 * (e2.pointerType === "touch" ? 0.5 : 1);
-          ends(a2).forEach(([x0, y0, x1, y1], j2) => {
-            const side = (q2) => (x1 - x0) * (q2[1] - y0) - (y1 - y0) * (q2[0] - x0), my = (p2[1] + last[1]) / 2;
-            if (my > y0 && my < y1 && side(p2) * side(last) < 0) {
-              const v2 = Math.min(1, Math.abs(vx) / 30 + 0.3);
-              if (!still) {
-                a2.cords[j2].amp = 9 * v2;
-                a2.cords[j2].t = now;
-              }
-              const s2 = getSound2();
-              if (s2?.ctx.state === "running" && !paused) s2.playString(NOTES[a2.k][j2], 0.5 * v2, { kind: a2.k === "play" ? "nylon" : "harp" });
-            }
-          });
-        }
-      }
-      last = p2;
-      pt2 = now;
-    });
-    root.addEventListener("pointerleave", () => {
-      last = null;
-    });
-    function draw(ms2) {
-      const W2 = cv2.clientWidth, H2 = cv2.clientHeight;
-      g3.clearRect(0, 0, W2, H2);
-      g3.fillStyle = C2.cream;
-      g3.fillRect(0, rail - 2, W2, 4);
-      for (const a2 of A2) {
-        if (!still) {
-          a2.vel += -a2.ang * 11e-4 * (420 / Math.max(160, a2.len + a2.el.offsetHeight / 2));
-          a2.vel *= 0.982;
-          a2.ang = Math.max(-0.045, Math.min(0.045, a2.ang + a2.vel));
-          if (Math.abs(a2.ang) < 4e-4 && Math.abs(a2.vel) < 4e-5) a2.ang = a2.vel = 0;
-        }
-        ends(a2).forEach(([x0, y0, x1, y1], j2) => {
-          const q2 = a2.cords[j2], age = (ms2 - q2.t) / 1e3, amp = q2.amp * Math.exp(-age * 2.2), l2 = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / l2, ny = (x1 - x0) / l2, m2 = amp > 0.3 ? 5 : 1;
-          for (let k2 = 0; k2 < m2; k2++) {
-            const o2 = m2 > 1 ? amp * Math.sin(age * 70 + k2 * 1.1) * 2 : 0;
-            g3.globalAlpha = m2 > 1 ? 0.45 : 0.9;
-            g3.strokeStyle = C2.cream;
-            g3.lineWidth = 1.3;
-            g3.beginPath();
-            g3.moveTo(x0, y0);
-            g3.quadraticCurveTo((x0 + x1) / 2 + nx * o2, (y0 + y1) / 2 + ny * o2, x1, y1);
-            g3.stroke();
-          }
-          g3.globalAlpha = 1;
-        });
-        g3.fillStyle = C2.cream;
-        g3.beginPath();
-        g3.arc(a2.x, rail, 5, 0, 7);
-        g3.fill();
-      }
-    }
-    const loop = (ms2) => {
-      if (paused) return;
-      draw(ms2);
-      if (!still) raf2 = requestAnimationFrame(loop);
-    };
-    const once = () => {
-      if (still && !paused) draw(0);
-    };
+    const place = () => A2.forEach((a2) => etch(a2, Math.min(devicePixelRatio || 1, 2)));
     new ResizeObserver(() => {
-      if (!paused && root.clientHeight) {
-        place();
-        once();
-      }
+      if (!paused) place();
     }).observe(root);
-    place();
-    raf2 = requestAnimationFrame(loop);
     return { pause(v2) {
       paused = v2;
-      cancelAnimationFrame(raf2);
-      if (!v2) {
-        place();
-        raf2 = requestAnimationFrame(loop);
-      }
+      if (!v2) place();
     } };
   }
 
@@ -6930,26 +6848,33 @@
       }
     }
     ridge(g3, W2, H2, now, s2) {
-      if (now - this.tick > 0.07) {
-        this.tick = now;
-        const an2 = s2.meter, f2 = this.fd ??= new Uint8Array(an2.frequencyBinCount);
-        an2.getByteFrequencyData(f2);
-        const hz = s2.ctx.sampleRate / an2.fftSize, r2 = new Float32Array(BANDS);
-        for (let i2 = 0; i2 < BANDS; i2++) {
-          const a2 = 60 * 2 ** (i2 / BANDS * 7), b2 = 60 * 2 ** ((i2 + 1) / BANDS * 7);
-          let m2 = 0;
-          for (let k3 = Math.floor(a2 / hz); k3 <= Math.ceil(b2 / hz) && k3 < f2.length; k3++) m2 = Math.max(m2, f2[k3]);
-          r2[i2] = (m2 / 255) ** 2;
+      const STEP = 0.07;
+      if (now - this.tick > STEP) {
+        this.tick = now - this.tick > STEP * 3 ? now : this.tick + STEP;
+        const an2 = s2.meter, f2 = this.fd ??= new Uint8Array(an2.frequencyBinCount), w2 = this.td ??= new Float32Array(an2.fftSize), r2 = new Float32Array(BANDS);
+        an2.getFloatTimeDomainData(w2);
+        let pk = 0;
+        for (const v2 of w2) pk = Math.max(pk, Math.abs(v2));
+        const loud = clamp((pk - 3e-3) / 0.012);
+        if (loud > 0) {
+          an2.getByteFrequencyData(f2);
+          const hz = s2.ctx.sampleRate / an2.fftSize;
+          for (let i2 = 0; i2 < BANDS; i2++) {
+            const a2 = 60 * 2 ** (i2 / BANDS * 7), b2 = 60 * 2 ** ((i2 + 1) / BANDS * 7);
+            let m2 = 0;
+            for (let k3 = Math.floor(a2 / hz); k3 <= Math.ceil(b2 / hz) && k3 < f2.length; k3++) m2 = Math.max(m2, f2[k3]);
+            r2[i2] = clamp((m2 / 255 - 0.42) / 0.58) ** 1.25 * loud;
+          }
         }
         this.rows.unshift(r2);
-        if (this.rows.length > ROWS) this.rows.pop();
+        if (this.rows.length > ROWS + 1) this.rows.pop();
       }
-      const top = H2 * 0.3, k2 = clamp((now - this.tick) / 0.07), gap = (H2 - top - 14) / ROWS, up = H2 * 0.3;
+      const top = H2 * 0.3, k2 = clamp((now - this.tick) / STEP), gap = (H2 - top - 14) / ROWS, up = H2 * 0.3;
       for (let j2 = ROWS - 1; j2 >= 0; j2--) {
-        const r2 = this.rows[j2], y2 = H2 - 14 - (j2 + k2) * gap, inset = (j2 + k2) * W2 * 6e-3 + 12;
+        const r2 = this.rows[j2], o2 = this.rows[j2 + 1], y2 = H2 - 14 - j2 * gap, inset = j2 * W2 * 6e-3 + 12;
         g3.beginPath();
         for (let i2 = 0; i2 < BANDS; i2++) {
-          const v2 = r2 ? r2[i2] * Math.sin(Math.PI * (i2 + 0.5) / BANDS) ** 0.5 : 0, x2 = inset + (W2 - 2 * inset) * i2 / (BANDS - 1);
+          const v2 = ((r2?.[i2] || 0) * k2 + (o2?.[i2] || 0) * (1 - k2)) * Math.sin(Math.PI * (i2 + 0.5) / BANDS) ** 0.5, x2 = inset + (W2 - 2 * inset) * i2 / (BANDS - 1);
           i2 ? g3.lineTo(x2, y2 - v2 * up) : g3.moveTo(x2, y2 - v2 * up);
         }
         g3.fillStyle = C2.navy;
@@ -7006,7 +6931,7 @@
       g3.font = fs2 + "px " + FONT;
       text(g3, `手 ${l2.hands}`, 14, fs2 * 1.5, fs2 * 1.35, C2.cream, "left", TITLE);
       text(g3, `弦 ${l2.strings}`, W2 * 0.36, fs2 * 1.5, fs2 * 1.35, C2.cream, "left", TITLE);
-      text(g3, `${l2.ms} ms`, W2 - 12, fs2 * 1.5, fs2, C2.ice, "right");
+      text(g3, `${Math.round(l2.ms / 10) * 10} ms`, W2 - 12, fs2 * 1.5, fs2, C2.ice, "right");
       L2.forEach((e2, i2) => {
         g3.globalAlpha = 0.45 + 0.55 * (i2 + 1) / L2.length;
         text(g3, e2.a, 14, fs2 * (3.7 + i2 * 1.5), fs2, C2.ice, "left");
@@ -7135,16 +7060,18 @@
   }
   function help() {
     $2("#help").textContent = "";
-    for (const h2 of inst.help()) $2("#help").append(el2("li", "", h2));
+    for (const h2 of inst.help()) $2("#help").append(el2("li", "", side(h2)));
     reads(true);
   }
+  var side = (s2) => cam.mirror ? s2 : s2.replace(/右手/g, "畫面右邊的手").replace(/左手(?!或)/g, "畫面左邊的手");
   function reads(fresh) {
     const R2 = inst.read(), box = $2("#reads");
     if (fresh || box.children.length !== R2.length) {
       box.textContent = "";
       for (const r2 of R2) {
         const d2 = el2("div");
-        d2.append(el2("b", "", r2[0]), el2("output"), el2("i"), el2("p", "", r2[2]));
+        d2.append(el2("b", "", r2[0]), el2("output"), el2("i"), el2("p"));
+        d2.children[3].append(el2("em", "", side(r2[4])), el2("span"));
         box.append(d2);
       }
     }
@@ -7152,7 +7079,8 @@
       const d2 = box.children[k2];
       d2.children[1].textContent = r2[1];
       d2.children[2].style.setProperty("--p", clamp(r2[3] || 0));
-      if (d2.children[3].textContent !== r2[2]) d2.children[3].textContent = r2[2];
+      const q2 = d2.children[3].children[1], x2 = side(r2[2]);
+      if (q2.textContent !== x2) q2.textContent = x2;
     });
   }
   var gate = (title, msg, btns = []) => {
@@ -7338,6 +7266,7 @@
     cam.mirror = e2.target.checked;
     tracker = new HandTracker();
     store.set("mirror", cam.mirror);
+    if (inst) help();
   };
   $2("#rot").onclick = () => {
     cam.rot = (cam.rot + 90) % 360;
