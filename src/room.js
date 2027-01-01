@@ -13,6 +13,7 @@ export class Room {
   get mood() { return MOODS[this.set.mood]; }
   get chord() { return this.mood.chords[Math.floor(this.k / STEPS) % this.mood.chords.length]; }
   get stepSec() { return 60 / this.mood.bpm / 4 / this.set.tempo; }
+  get bar() { return '第 ' + (Math.floor(this.k / STEPS) % this.mood.chords.length + 1) + ' 個'; }
   controls() { return this.pro ? [MODE, MOOD] : [MODE, MOOD, TEMPO, BACK]; }
   load() { this.timer ??= setInterval(() => this.tick(), 25); return Promise.resolve(); }
   change() {}
@@ -20,10 +21,12 @@ export class Room {
     this.asp = asp; for (const id of this.M.keys()) if (!hands.some(h => h.id === id)) this.M.delete(id);
     for (const h of hands) { if (!this.M.has(h.id)) this.M.set(h.id, new Motion()); if (h.seen) this.M.get(h.id).update(h, t, asp); }
     const on = hands.map(h => this.M.get(h.id)).filter(m => m.P.length && m.age > .15); // 剛出現的手先等一下，避免誤認
-    this.a = on.find(m => m.id === this.a?.id) || on.reduce((p, m) => !p || m.size > p.size ? m : p, null); this.b = on.find(m => m !== this.a) || null;
-    const s = [...on].sort((p, q) => p.x - q.x); this.R = s.at(-1) || null; this.L = s.length > 1 ? s[0] : null;
+    // 畫面上右邊的手是右手、左邊是左手；兩手都在時記住是哪一隻，交叉也不對調。只有一隻手就當右手。a 是主要的手（右手），b 是左手
+    const pair = on.length > 1 && this.L && on.includes(this.R) && on.includes(this.L) ? [this.L, this.R] : [...on].sort((p, q) => p.x - q.x);
+    this.R = this.a = pair.at(-1) || null; this.L = this.b = pair.length > 1 ? pair[0] : null;
     this.feel?.(t, on);
   }
+  both(f, unit = '') { return !this.a ? '' : this.b ? `左 ${f(this.b)}　右 ${f(this.a)}` : f(this.a) + unit; } // 兩手各自的數字
   get vol() { return this.L ? clamp(this.L.h * 1.1) : .7; } // 進階：左手高度就是音量
   tick() {
     const now = this.s.now; if (this.s.ctx.state !== 'running') return;
@@ -44,7 +47,7 @@ export class Room {
   }
   stop() { clearInterval(this.timer); this.timer = null; this.a = this.b = this.R = this.L = null; this.idle = 99; this.M.clear(); }
 }
-export const palms = v => v.toFixed(1) + ' 掌／秒', pct = v => Math.round(v * 100) + '%';
+export const UNIT = ' 掌／秒', num = v => v.toFixed(1), palms = v => num(v) + UNIT, ONE = '只放一隻手時，用左手或右手都可以，它會被當成右手。', PALM = '「掌／秒」是手每秒移動幾個手掌的長度。位置都看手掌中心，不看指尖。', pct = v => Math.round(v * 100) + '%';
 // 一條會滑音、會顫音的歌聲
 export class Voice {
   constructor(sound, type) {

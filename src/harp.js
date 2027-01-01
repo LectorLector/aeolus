@@ -2,15 +2,15 @@
 import { clamp } from './hands.js';
 import { noteName } from './audio.js';
 import { C, ink, label, threads, hand } from './draw.js';
-import { Room, Voice, palms, pct } from './room.js';
+import { Room, Voice, ONE, PALM, UNIT, num, palms, pct } from './room.js';
 const N = 17;
 const CH = [['C', 48, [0, 4, 7]], ['Dm', 50, [2, 5, 9]], ['Em', 52, [4, 7, 11]], ['F', 41, [5, 9, 0]], ['G', 43, [7, 11, 2]], ['Am', 45, [9, 0, 4]]], SEV = { C: 11, Dm: 0, Em: 2, F: 4, G: 5, Am: 7 };
 export class Harp extends Room {
   constructor(s) { super(s); this.amp = new Float32Array(N); this.hit = {}; this.zone = 0; this.at = -9; }
   load() { super.load(); this.v ??= new Voice(this.s, 'wind'); for (let m = 41; m < 92; m++) this.s.string(m, 'harp'); return Promise.resolve(); }
   help() { return this.pro
-    ? ['左手的高度選和弦，畫面左邊就是六個和弦的位置。左手張開會加上七度音。', '右手掃過哪一條弦，那條就響，掃得越快越大聲。', '右手越高聲音越亮，越低越暗。握拳把弦悶住。']
-    : ['左右揮過去，掃到的弦就會響。手停著不會出聲。', '慢慢經過是風聲，快快掃過是撥弦。', '和弦自己會走，弦也跟著換音，所以怎麼掃都合。握拳把弦悶住。']; }
+    ? ['左手的高度選和弦，畫面左邊就是六個和弦的位置。左手張開會加上七度音。左手離開時，停在上一個和弦。', '右手左右掃，掃過哪一條弦，那條就響，掃得越快越大聲。右手離鏡頭越近也越大聲。', '右手越高聲音越亮，越低越暗。右手握拳把弦悶住。', ONE, PALM]
+    : ['兩隻手都能撥，做法一樣：左右揮過去，掃到的弦就會響。手停著不會出聲。', '慢慢經過是風聲，快快掃過是撥弦。', '哪隻手撥的，就看那隻手的高度：越高聲音越亮。', '和弦自己會走，弦也跟著換音，所以怎麼掃都合。任何一隻手握拳會把弦悶住。', PALM]; }
   fresh() {} step() {}
   get now() { if (!this.pro) return [null, ...this.chord]; const c = CH[this.zone]; return this.L && this.L.open > .75 ? [c[0] + '7', c[1], [...c[2], SEV[c[0]]]] : c; }
   get strings() { const [, root, tones] = this.now, key = root + ':' + tones; if (key !== this.key) { this.key = key; const a = []; for (let m = root - (root > 47 ? 12 : 0); a.length < N; m++) if (tones.includes(m % 12)) a.push(m); this.st = a; } return this.st; }
@@ -27,9 +27,9 @@ export class Harp extends Room {
     if (this.v && this.s.ctx?.state === 'running') { if (wm) { if (this.v.m !== wm[0]) this.v.pitch(wm[0], this.s.now, this.v.m ? .09 : 0); this.v.vibrato(6, this.s.now); } this.v.shape(wm ? wind * .3 : 0, wm ? wm[1].h * .6 : 0, wm ? (wm[1].u - .5) * .8 : 0, .22, .5); } this.wind = wind;
   }
   pluck(i, vel, d, m) { const n = this.strings[i]; this.s.playString(n, vel, { kind: 'harp', bus: 'string', t: this.s.now + d, pan: (this.X(i) - .5) * 1.1, gain: .1 + vel * .5, cut: 900 + vel * 3500 + m.h * 5500 }); this.amp[i] = Math.max(this.amp[i], vel); this.last = { i, n, t: performance.now() / 1000, y: m.y }; }
-  read() {
-    const m = this.pro ? this.R : this.a, sp = ['速度', m ? palms(m.speed) : '', this.pro ? '右手掃過弦的快慢就是大小聲' : '慢於 1 是風聲，再快就是撥弦，越快越大聲', m ? m.speed / 9 : 0], hi = ['高度', m ? pct(m.h) : '', '以手掌中心為準，越高聲音越亮', m?.h], pos = ['左右', this.last ? noteName(this.last.n) : '', '每條弦一個音，左低右高', m?.u];
-    return this.pro ? [['和弦', this.now[0], '左手高度選和弦，張開手加七度', this.L?.h ?? 0], pos, sp, hi] : [pos, sp, hi, ['和弦', '第 ' + (Math.floor(this.k / 16) % this.mood.chords.length + 1) + ' 個', '每小節自動換，十七條弦一起重調', (this.k % 16) / 16]];
+  read() { // [名稱, 現在的數字, 說明, 長條, 看哪隻手]
+    const m = this.a, r = this.R, last = this.last ? noteName(this.last.n) : ''; if (this.pro) return [['和弦', this.now[0], '手越高，和弦越往上選；張開手加七度', this.L?.h ?? 0, '左手'], ['左右', last, '掃過哪條弦哪條響，左低右高', r?.u, '右手'], ['速度', r ? palms(r.speed) : '', '掃得越快越大聲，離鏡頭近也更大聲', r ? r.speed / 9 : 0, '右手'], ['高度', r ? pct(r.h) : '', '越高聲音越亮，不影響音高', r?.h, '右手']];
+    return [['左右', last, '掃過哪條弦哪條響，左低右高', m?.u, '兩手都可'], ['速度', this.both(q => num(q.speed), UNIT), '約 1 以下是風聲，再快是撥弦，越快越大聲', m ? m.speed / 9 : 0, '兩手各自'], ['高度', this.both(q => pct(q.h)), '越高聲音越亮，不影響音高', m?.h, '兩手各自'], ['和弦', this.bar, '每小節換一次，和手無關', (this.k % 16) / 16, '自動']];
   }
   draw(g, W, H, hands, now) {
     const S = this.strings, M = [...this.M.values()].filter(m => m.P.length);

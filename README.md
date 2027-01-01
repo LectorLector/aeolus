@@ -32,7 +32,7 @@ npm run dev     # 在 http://localhost:8123 開起來看
 - `src/water.js`、`harp.js`、`theremin.js`、`playground.js`：四個房間
 - `src/melody.js`：特雷門琴的作曲規則
 - `src/audio.js`：聲音
-- `src/home.js`：首頁那面掛畫的牆；掛繩是弦，滑過去會響
+- `src/home.js`：首頁那面掛畫的牆；游標碰到畫會輕輕響
 - `src/plates.js`：旁邊三張資料圖（音符、頻譜、五度圈）
 
 圖片、音源與字型的來源見 `CREDITS.txt`，署名不能拿掉。

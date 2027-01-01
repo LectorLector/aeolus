@@ -3,14 +3,14 @@ import { clamp } from './hands.js';
 import { noteName } from './audio.js';
 import { nearest } from './melody.js';
 import { C, ink, label, rings, hand } from './draw.js';
-import { Room, MODE, palms, pct } from './room.js';
+import { Room, MODE, ONE, PALM, UNIT, num, palms, pct } from './room.js';
 const LO = 57, HI = 91;
 export class Water extends Room {
   constructor(s) { super(s); this.drops = []; this.st = {}; this.struck = null; }
   load() { super.load(); return this.s.loadPiano(); }
   help() { return this.pro
-    ? ['右手左右移動選音，畫面上的直線就是每個音的位置。', '右手往下一沉、停住，就敲出那個音；沉得越快越大聲。', '左手越高，整體越大聲；左手放到底就是弱音。']
-    : ['手像在水面下撥動：每滑過大約一個手掌的距離，就濺起一個音。停下來就安靜。', '手越高音越高；兩隻手一起時，左邊的手負責低音。', '往下一沉再停住，會敲出整個和弦。握拳是休息。']; }
+    ? ['右手左右移動選音，畫面上的直線就是每個音的位置。', '右手往下一沉、停住，就敲出那個音；沉得越快越大聲。', '左手越高，整體越大聲；左手放到底就是弱音。沒有左手時音量固定。', ONE, PALM]
+    : ['兩隻手都會彈，各彈各的：每滑過大約一個手掌的距離就彈一個音，停下來就安靜。', '手越高音越高。兩手一起時，右手彈高音區，左手彈低音區。', '右手畫圓，每個音後面會多一個回聲。在哪裡畫、順時針或逆時針都可以，圓心由系統找，標成畫面上的＋。', '任何一隻手往下一沉再停住，會敲出整個和弦。哪隻手握拳，哪隻手就休息。', ONE, PALM]; }
   drop(m, vel, mo, big) { this.s.playPiano(m, clamp(vel, .12, 1), { pan: (mo.u - .5) * .7 }); this.drops.push({ x: mo.x, y: mo.y, m, vel, big, t: performance.now() / 1000 }); this.last = m; if (this.drops.length > 60) this.drops.shift(); }
   fresh() { this.st = {}; }
   step() {}
@@ -29,9 +29,9 @@ export class Water extends Room {
   }
   get keys() { const a = []; for (let m = 60; m <= 84; m++) if (this.mood.scale.includes(m % 12)) a.push(m); return a; }
   keyAt(u) { const K = this.keys; return K[clamp(Math.floor((u - .2) / .76 * K.length), 0, K.length - 1)]; }
-  read() {
-    const m = this.a, r = this.R; if (this.pro) return [['左右', r ? noteName(this.keyAt(r.u)) : '', '右手的左右位置決定音高', r?.u], ['下沉', r ? palms(Math.max(0, r.peak)) : '', '往下揮再停住才會響，越快越大聲', r ? r.peak / 14 : 0], ['音量', pct(this.vol), '左手越高越大聲；沒有左手時固定七成', this.vol]];
-    return [['速度', m ? palms(m.speed) : '', '手每移動約一個手掌就一個音，越快越密、越大聲', m ? m.speed / 9 : 0], ['高度', this.last && m ? noteName(this.last) : '', '以手掌中心為準，越高音越高', m?.h], ['圓度', m ? pct(m.round) : '', '看最近一秒畫得多圓，越圓越多回聲', m?.round], ['和弦', this.mood.chords.length ? '第 ' + (Math.floor(this.k / 16) % this.mood.chords.length + 1) + ' 個' : '', '每小節自動換，所有音都落在裡面', (this.k % 16) / 16]];
+  read() { // [名稱, 現在的數字, 說明, 長條, 看哪隻手]
+    const m = this.a, r = this.R; if (this.pro) return [['左右', r ? noteName(this.keyAt(r.u)) : '', '手掌的左右位置決定音高', r?.u, '右手'], ['下沉', r ? palms(Math.max(0, r.peak)) : '', '往下揮再停住才會響，越快越大聲', r ? r.peak / 14 : 0, '右手'], ['音量', pct(this.vol), '越高越大聲；沒有左手時固定七成', this.vol, '左手']];
+    return [['速度', this.both(q => num(q.speed), UNIT), '每移動約一個手掌彈一個音，越快越密、越大聲', m ? m.speed / 9 : 0, '兩手各自'], ['高度', this.both(q => this.st[q.id]?.m ? noteName(this.st[q.id].m) : '－'), '越高音越高；右手管高音，左手管低音', m?.h, '兩手各自'], ['圓度', m ? pct(m.round) : '', '最近一秒畫的路線越接近圓，回聲越多', m?.round, '右手'], ['和弦', this.bar, '每小節換一次，和手無關', (this.k % 16) / 16, '自動']];
   }
   draw(g, W, H, hands, now) {
     this.drops = this.drops.filter(d => now - d.t < 2.4);

@@ -3,14 +3,14 @@ import { clamp, lerp } from './hands.js';
 import { noteName } from './audio.js';
 import { C, ink, label, hand, silk } from './draw.js';
 import { Melody, MOODS, LOW, HIGH, nearest } from './melody.js';
-import { Room, Voice, MODE, palms, pct } from './room.js';
+import { Room, Voice, MODE, ONE, PALM, palms, pct } from './room.js';
 const P0 = 48, P1 = 84, U0 = .3, U1 = .93; // 進階：音高範圍，和它在畫面上的左右位置
 export class Theremin extends Room {
   constructor(s) { super(s); this.set.snap = .35; this.mel = new Melody('moon'); this.notes = []; this.trail = []; }
   controls() { return this.pro ? [MODE, super.controls()[1], { k: 'snap', label: '音準輔助', range: [0, 1, .05], show: pct }] : super.controls(); }
   help() { return this.pro
-    ? ['右手靠近右邊的天線，音就變高；離開就變低。中間是連續的，沒有格子。', '左手抬高變大聲，放到底就沒有聲音。', '手輕輕抖就是顫音。「音準輔助」會把音往最近的音階拉一點，調到 0% 就完全靠自己。']
-    : ['手放進畫面就開始唱：越高音越高，揮得越快音越密，慢慢移就是長音。', '畫圓會變成連綿的歌聲和顫音，直來直往會變成一顆一顆的音。', '靠近鏡頭更大聲、更亮。加上第二隻手會唱和聲。握拳是休息。']; }
+    ? ['右手靠近右邊的天線，音就變高；離開就變低。中間是連續的，沒有格子。', '左手抬高變大聲，放到底就沒有聲音。沒有左手時音量固定。', '右手輕輕抖就是顫音；右手越張開聲音越亮，握拳停住。', '「音準輔助」會把音往最近的音階拉一點，調到 0% 就完全靠自己。', ONE, PALM]
+    : ['右手唱旋律，左手唱和聲。兩手都是越高音越高。', '右手揮得越快，旋律的音越密；慢慢移就是長音。', '兩手各自看自己畫得圓不圓：畫圓會連綿、有顫音，直來直往會變成一顆一顆的音。在哪裡畫、順時針或逆時針都可以，圓心由系統找，標成畫面上的＋。', '哪隻手靠近鏡頭，那隻手的聲音就更大聲、更亮。哪隻手握拳，哪隻手就休息。', ONE, PALM]; }
   load() { this.v ??= [new Voice(this.s, 'lead'), new Voice(this.s, 'harm')]; return super.load(); }
   change(k) { if (!k || k === 'mood') this.mel.mood = MOODS[this.set.mood]; if (k === 'mode') this.v?.forEach(v => v.shape(0, 0, 0)); }
   fresh() { this.mel.reset(); }
@@ -32,9 +32,10 @@ export class Theremin extends Room {
       this.notes.push({ m: n.m, t: w, x: c.x, i, p: dry });
     }
   }
-  read() {
-    const m = this.a, r = this.R; if (this.pro) return [['音高', r ? noteName(Math.round(this.free)) + (Math.abs(this.free - Math.round(this.free)) > .12 ? (this.free > Math.round(this.free) ? ' 偏高' : ' 偏低') : '') : '', '右手離右邊天線越近越高，連續不分格', r?.u], ['音量', pct(this.vol), '左手越高越大聲；沒有左手時固定七成', this.vol], ['音色', r ? pct(r.open) : '', '右手越張開越亮，握拳停住', r?.open]];
-    const n = m ? (m.speed > 3.2 ? '十六分音符' : m.speed > .7 ? '八分音符' : '長音') : ''; return [['高度', this.mel.lead && m ? noteName(this.mel.lead) : '', '以手掌中心為準，越高音越高', m?.h], ['速度', m ? palms(m.speed) : '', n ? '現在是' + n + '：慢於 0.7 長音，快於 3.2 最密' : '慢於 0.7 是長音，快於 3.2 最密', m ? m.speed / 9 : 0], ['圓度', m ? pct(m.round) : '', '以最近一秒畫的圈心為中心，越圓越連綿、顫音越深', m?.round], ['遠近', m ? pct(m.near) : '', '看手掌在畫面裡多大，越近越大聲、越亮', m?.near]];
+  read() { // [名稱, 現在的數字, 說明, 長條, 看哪隻手]
+    const m = this.a, r = this.R; if (this.pro) return [['音高', r ? noteName(Math.round(this.free)) + (Math.abs(this.free - Math.round(this.free)) > .12 ? (this.free > Math.round(this.free) ? ' 偏高' : ' 偏低') : '') : '', '離右邊天線越近越高，連續不分格', r?.u, '右手'], ['音量', pct(this.vol), '越高越大聲；沒有左手時固定七成', this.vol, '左手'], ['音色', r ? pct(r.open) : '', '手越張開越亮，握拳停住', r?.open, '右手']];
+    const nn = q => { const n = q === m ? this.mel.lead : this.mel.harm; return n ? noteName(n) : '－'; }, n = m ? (m.speed > 3.2 ? '，現在是十六分音符' : m.speed > .7 ? '，現在是八分音符' : '，現在是長音') : '';
+    return [['高度', this.both(nn), '越高音越高；右手唱旋律，左手唱和聲', m?.h, '兩手各自'], ['速度', m ? palms(m.speed) : '', '揮得越快，旋律的音越密' + n, m ? m.speed / 9 : 0, '右手'], ['圓度', this.both(q => pct(q.round)), '最近一秒畫的路線越接近圓，越連綿、顫音越深', m?.round, '兩手各自'], ['遠近', this.both(q => pct(q.near)), '離鏡頭越近越大聲、越亮', m?.near, '兩手各自']];
   }
   draw(g, W, H, hands, now) {
     this.trail = this.trail.filter(p => now - p.t < 2); if (this.pro) return this.field(g, W, H, hands, now);

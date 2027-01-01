@@ -13,7 +13,7 @@ export class Playground {
     { k: 'tone', label: '音色', opts: [['steel', '鋼弦'], ['harp', '豎琴'], ['bell', '鐘']] },
     { act: 'undo', label: '移除上一條' }, { act: 'clear', label: '全部清除' },
   ];
-  help = () => ['兩隻手都捏住拇指和食指，往兩邊拉，會拉出一條弦。越長音越低。', '先放開一隻手，另一隻手還捏著：這時可以一邊拉、一邊用空著的手撥，音會跟著滑。', '兩手都捏著的時候，用中指往拇指勾一下也會響。', '全部鬆開，弦就留在空中。捏住任何一端，可以再拉再彈。'];
+  help = () => ['兩隻手都捏住拇指和食指，往兩邊拉，會拉出一條弦。越長音越低。', '先放開一隻手，另一隻手還捏著：這時一手拉、一手撥，左右手怎麼分都可以，音會跟著滑。', '兩手都捏著的時候，任何一隻手用中指往拇指勾一下也會響。', '全部鬆開，弦就留在空中。捏住任何一端，可以再拉再彈。'];
   load() { return Promise.resolve(); }
   change() { for (const s of this.strings) this.tune(s); }
   action(a) { if (a === 'undo') this.strings.pop(); else { this.strings = []; } this.say(a === 'undo' ? '移除上一條' : '全部清除', `剩 ${this.strings.length} 條`); }
@@ -88,7 +88,7 @@ export class Playground {
     this.mp = { ...p, t };
   }
   key(e, down) { if (down && e.key === 'Backspace') this.action('undo'); if (down && !e.repeat && e.key === ' ') { e.preventDefault(); const s = this.md?.s || this.strings.at(-1); if (s) this.pluck(s, .3, 3, 1); } }
-  read() { const s = [...this.h.values()].find(k => k.hold)?.hold.s || this.draft || this.strings.at(-1), L = s ? dist(s.a, s.b) : 0; return [['長度', s ? noteName(s.m) : '', '弦越長音越低，長一倍低八度', L / 1.6], ['撥弦', s?.amp ? pc(s.amp) : '', '指尖劃過弦的速度就是大小聲', s?.amp || 0], ['捏合', s ? '' + this.strings.length + ' 條' : '', '拇指碰到食指算捏住，張開算放手', this.strings.length / MAX]]; }
+  read() { const s = [...this.h.values()].find(k => k.hold)?.hold.s || this.draft || this.strings.at(-1), L = s ? dist(s.a, s.b) : 0; return [['長度', s ? noteName(s.m) : '', '捏住的兩端離越遠，音越低；長一倍低八度', L / 1.6, '兩手之間'], ['撥弦', s?.amp ? pc(s.amp) : '', '沒捏著弦的手，任何指尖劃過弦都會響，越快越大聲', s?.amp || 0, '任一手'], ['捏合', s ? '' + this.strings.length + ' 條' : '', '拇指碰到食指是捏住，張開是放手；兩手同時捏會拉出新弦', this.strings.length / MAX, '任一手']]; }
   line(g, s, H, now, draft) {
     const a = s.a, b = s.b, L = dist(a, b) || 1e-6, nx = -(b.y - a.y) / L, ny = (b.x - a.x) / L, age = now - s.t, e = s.amp * Math.exp(-age * 2.2), c = tone(s.m);
     const shape = u => { const bend = u < s.at ? u / s.at : (1 - u) / (1 - s.at); return lerp(Math.sin(Math.PI * u), bend, Math.exp(-age * 9)); }, P = (u, o = 0) => [(lerp(a.x, b.x, u) + nx * o) * H, (lerp(a.y, b.y, u) + ny * o) * H];

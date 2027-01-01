@@ -33,10 +33,12 @@ function controls() {
     i.addEventListener('input', () => { inst.set[c.k] = c.bool ? i.checked : +i.value; save(c.k); }); box.append(l);
   }
 }
-function help() { $('#help').textContent = ''; for (const h of inst.help()) $('#help').append(el('li', '', h)); reads(true); }
+function help() { $('#help').textContent = ''; for (const h of inst.help()) $('#help').append(el('li', '', side(h))); reads(true); }
+// 關掉左右鏡像時，畫面右邊的手其實是左手，說明改用畫面上的左右
+const side = s => cam.mirror ? s : s.replace(/右手/g, '畫面右邊的手').replace(/左手(?!或)/g, '畫面左邊的手');
 function reads(fresh) { // 鏡頭下方的即時說明：現在量到多少、控制什麼
-  const R = inst.read(), box = $('#reads'); if (fresh || box.children.length !== R.length) { box.textContent = ''; for (const r of R) { const d = el('div'); d.append(el('b', '', r[0]), el('output'), el('i'), el('p', '', r[2])); box.append(d); } }
-  R.forEach((r, k) => { const d = box.children[k]; d.children[1].textContent = r[1]; d.children[2].style.setProperty('--p', clamp(r[3] || 0)); if (d.children[3].textContent !== r[2]) d.children[3].textContent = r[2]; });
+  const R = inst.read(), box = $('#reads'); if (fresh || box.children.length !== R.length) { box.textContent = ''; for (const r of R) { const d = el('div'); d.append(el('b', '', r[0]), el('output'), el('i'), el('p')); d.children[3].append(el('em', '', side(r[4])), el('span')); box.append(d); } }
+  R.forEach((r, k) => { const d = box.children[k]; d.children[1].textContent = r[1]; d.children[2].style.setProperty('--p', clamp(r[3] || 0)); const q = d.children[3].children[1], x = side(r[2]); if (q.textContent !== x) q.textContent = x; });
 }
 const gate = (title, msg, btns = []) => { $('#gate').hidden = false; $('#gate h2').textContent = title; $('#gate p').textContent = msg; const b = $('#gate div'); b.textContent = ''; for (const [t, f] of btns) { const k = document.createElement('button'); k.type = 'button'; k.textContent = t; k.onclick = f; b.append(k); } };
 const ungate = () => { $('#gate').hidden = true; };
@@ -94,7 +96,7 @@ const route = () => { const n = location.hash.slice(1); ROOMS[n] ? (navigator.us
 addEventListener('hashchange', route);
 $('#back').onclick = () => { location.hash = ''; };
 $('#cam').onchange = e => { if (e.target.value === '-') return useMouse(); store.set('cam', e.target.value); startCam(e.target.value); };
-$('#mirror').checked = cam.mirror; $('#mirror').onchange = e => { cam.mirror = e.target.checked; tracker = new HandTracker(); store.set('mirror', cam.mirror); };
+$('#mirror').checked = cam.mirror; $('#mirror').onchange = e => { cam.mirror = e.target.checked; tracker = new HandTracker(); store.set('mirror', cam.mirror); if (inst) help(); };
 $('#rot').onclick = () => { cam.rot = (cam.rot + 90) % 360; tracker = new HandTracker(); store.set('rot', cam.rot); };
 $('#vol').value = store.get('vol', .85); fill($('#vol')); $('#vol').oninput = e => { fill(e.target); store.set('vol', +e.target.value); getSound().volume(+e.target.value); };
 $('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
