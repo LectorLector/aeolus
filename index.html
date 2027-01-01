@@ -3,32 +3,35 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Aeolus</title>
-<meta name="description" content="對著鏡頭彈空氣鋼琴、空氣吉他、空氣特雷門琴，還有可以在空中拉弦的遊樂場。">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23f3ebdc' d='M0 0h32v32H0z'/%3E%3Cpath fill='%2344659c' d='M0 0h15v20H0z'/%3E%3Cpath fill='%231a2641' d='M17 0h15v32H17z'/%3E%3Cpath fill='%23a6c5dd' d='M0 22h15v10H0z'/%3E%3C/svg%3E">
+<meta name="description" content="用手在空中演奏的三件樂器：水琴、風弦琴、特雷門琴，還有可以在空中拉弦的遊樂場。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23dcaea3' d='M0 0h32v32H0z'/%3E%3Cpath fill='none' stroke='%23330f17' stroke-width='1.6' d='M16 3 7 13M16 3l9 10'/%3E%3Cpath fill='%231f4b3f' d='M6 13h20v16H6z'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="home">
-  <h1 aria-label="Aeolus"><span>A</span><span>e</span><span>o</span><span>l</span><span>u</span><span>s</span></h1>
-  <button type="button" data-go="piano"><canvas></canvas><b>鋼琴</b></button>
-  <button type="button" data-go="guitar"><canvas></canvas><b>吉他</b></button>
-  <button type="button" data-go="theremin"><canvas></canvas><b>特雷門琴</b></button>
-  <button type="button" data-go="play"><canvas></canvas><b>遊樂場</b></button>
+  <h1>Aeolus</h1>
+  <canvas id="cords" aria-hidden="true"></canvas>
+  <button type="button" data-go="water"><img alt=""><b>水琴</b></button>
+  <button type="button" data-go="harp"><img alt=""><b>風弦琴</b></button>
+  <button type="button" data-go="theremin"><img alt=""><b>特雷門琴</b></button>
+  <button type="button" data-go="play"><img alt=""><b>遊樂場</b></button>
 </main>
 <section id="stage" hidden>
-  <header><button type="button" id="back">Aeolus</button>
-    <nav id="tabs"><button type="button" data-go="piano">鋼琴</button><button type="button" data-go="guitar">吉他</button><button type="button" data-go="theremin">特雷門琴</button><button type="button" data-go="play">遊樂場</button></nav>
-    <button type="button" id="full">全螢幕</button></header>
   <div id="screen"><canvas id="cv"></canvas>
     <div id="nohand" hidden>看不到手。把手放進畫面，光線亮一點會更準。</div><div id="note" role="status" hidden></div>
     <div id="gate" role="alert" hidden><h2></h2><p></p><div></div></div></div>
+  <div id="reads"></div>
   <div id="plates" aria-hidden="true"><canvas></canvas><canvas></canvas><canvas></canvas></div>
-  <footer><div id="controls"></div><div id="camera">
+  <aside>
+    <button type="button" id="back">Aeolus</button>
+    <nav id="tabs"><button type="button" data-go="water">水琴</button><button type="button" data-go="harp">風弦琴</button><button type="button" data-go="theremin">特雷門琴</button><button type="button" data-go="play">遊樂場</button></nav>
+    <div id="controls"></div><div id="camera">
+    <label><span>音量</span><input type="range" id="vol" min="0" max="1" step="0.01"></label>
     <label><span>鏡頭</span><select id="cam"></select></label>
-    <label class="check"><input type="checkbox" id="mirror"><span>左右鏡像</span></label>
-    <button type="button" id="rot">轉 90 度</button>
-    <label><span>音量</span><input type="range" id="vol" min="0" max="1" step="0.01"></label><span id="stat"></span></div>
-    <details><summary>怎麼彈</summary><ol id="help"></ol></details><details><summary>來源</summary><div id="credits"></div></details></footer>
+    <label class="check"><span>左右鏡像</span><input type="checkbox" id="mirror"></label>
+    <div class="pair"><button type="button" id="rot">轉 90 度</button><button type="button" id="full">全螢幕</button></div></div>
+    <details><summary>怎麼彈</summary><ol id="help"></ol></details><details><summary>來源</summary><div id="credits"></div></details><span id="stat"></span>
+  </aside>
 </section>
 <noscript>這個網站需要 JavaScript。</noscript>
 <script src="app.js"></script>

@@ -57,7 +57,7 @@ export class Sound {
     if (cut) { const f = this.#eq('lowpass', cut, 0.5, 0); s.connect(f).connect(g); } else s.connect(g);
     g.connect(p).connect(bus); s.start(Math.max(t, this.now));
     s.onended = () => p.disconnect();
-    return { stop: (tau = 0.06, at = this.now) => { at = Math.max(at, this.now); g.gain.setTargetAtTime(0, at, tau); try { s.stop(at + tau * 8); } catch {} } };
+    return { bend: n => s.playbackRate.setTargetAtTime(rate * 2 ** (n / 12), this.now, .035), stop: (tau = 0.06, at = this.now) => { at = Math.max(at, this.now); g.gain.setTargetAtTime(0, at, tau); try { s.stop(at + tau * 8); } catch {} } };
   }
   playPiano(m, vel = 0.7, o = {}) {
     if (!this.pianoBuf) return { stop() {} };

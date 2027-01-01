@@ -1,84 +1,57 @@
-import { clamp, openness } from './hands.js';
-import { midiHz, noteName } from './audio.js';
-import { C, ink, label, skeleton } from './draw.js';
-import { Melody, MOODS, LOW, HIGH } from './melody.js';
-
-class Voice { // 一條會滑音、會顫音的歌聲
-  constructor(sound, type) {
-    const c = sound.ctx; this.c = c; this.o = []; this.g = c.createGain(); this.g.gain.value = 0; this.f = c.createBiquadFilter(); this.f.type = 'lowpass'; this.f.Q.value = .6; this.f.frequency.value = 1500; this.p = c.createStereoPanner();
-    this.vib = c.createOscillator(); this.vg = c.createGain(); this.vib.frequency.value = 5.3; this.vg.gain.value = 0; this.vib.connect(this.vg); this.vib.start();
-    for (const [t, d, a] of type === 'lead' ? [['sine', 0, .6], ['triangle', 4, .35], ['sawtooth', -5, .07]] : [['sine', 0, .6], ['triangle', -6, .3]]) { const o = c.createOscillator(), g = c.createGain(); o.type = t; o.detune.value = d; g.gain.value = a; this.vg.connect(o.detune); o.connect(g).connect(this.f); o.start(); this.o.push(o); }
-    this.f.connect(this.g).connect(this.p).connect(sound.bus.lead);
-  }
-  note(m, t, first) { for (const o of this.o) first ? o.frequency.setValueAtTime(midiHz(m), t) : o.frequency.setTargetAtTime(midiHz(m), t, .028); this.vg.gain.cancelScheduledValues(t); this.vg.gain.setTargetAtTime(3, t, .03); this.vg.gain.setTargetAtTime(20, t + .28, .3); this.m = m; }
-  shape(gain, bright, pan) { const t = this.c.currentTime; this.g.gain.setTargetAtTime(gain, t, gain ? .06 : .16); this.f.frequency.setTargetAtTime(500 + bright * 4200, t, .08); this.p.pan.setTargetAtTime(pan, t, .1); }
-  end() { this.shape(0, 0, 0); setTimeout(() => { for (const o of [...this.o, this.vib]) o.stop(); this.p.disconnect(); }, 1200); }
-}
-
-export class Theremin {
-  constructor(sound) { this.s = sound; this.set = { mood: 'moon', back: true, tempo: 1 }; this.mel = new Melody('moon'); this.a = this.b = null; this.trail = []; this.notes = []; this.idle = 99; this.next = 0; }
-  controls = [
-    { k: 'mood', label: '曲風', opts: Object.entries(MOODS).map(([k, m]) => [k, m.name]) },
-    { k: 'tempo', label: '速度', range: [0.7, 1.4, 0.05] },
-    { k: 'back', label: '背景伴奏', bool: true },
-  ];
-  help = ['手放進畫面就開始唱，高的地方音高，低的地方音低。', '揮得快，音就密，慢慢移就是長音。靠近鏡頭更大聲、更亮。', '加上第二隻手會自動唱和聲。握拳是休息。'];
-  load() { this.v ??= [new Voice(this.s, 'lead'), new Voice(this.s, 'harm')]; this.timer ??= setInterval(() => this.tick(), 25); return Promise.resolve(); }
-  change(k) { if (k === 'mood') { this.mel.mood = MOODS[this.set.mood]; } }
-  hands(hands, t, asp) {
-    const main = hands.find(h => h.id === this.mainId) || hands.reduce((m, h) => !m || h.size > m.size ? h : m, null); this.mainId = main?.id;
-    const ctl = h => {
-      if (!h) return null;
-      const sp = (this.sm ??= {})[h.id] = (this.sm[h.id] ?? 0) + (h.speed - (this.sm[h.id] ?? 0)) * .35;
-      const near = clamp((h.size - .07) / .2), open = openness(h.lm, h.size);
-      return { h: clamp((.88 - h.c.y) / .74), speed: sp, dir: Math.abs(h.v.y) > .15 ? -Math.sign(h.v.y) : 0, rest: open < .12, near, open, x: h.c.x / asp, y: h.c.y, px: h.c.x };
-    };
-    this.a = ctl(main); this.b = ctl(hands.find(h => h !== main)); this.shape();
-    const now = performance.now() / 1000;
-    if (this.a) { this.trail.push({ x: main.c.x, y: main.c.y, t: now, w: this.a.near, s: this.a.speed }); }
+// 特雷門琴。普通：手的動作交給作曲規則，怎麼揮都是旋律。進階：和真的一樣，右手管音高、左手管音量，中間沒有格子。
+import { clamp, lerp } from './hands.js';
+import { noteName } from './audio.js';
+import { C, ink, label, hand, silk } from './draw.js';
+import { Melody, MOODS, LOW, HIGH, nearest } from './melody.js';
+import { Room, Voice, MODE, palms, pct } from './room.js';
+const P0 = 48, P1 = 84, U0 = .3, U1 = .93; // 進階：音高範圍，和它在畫面上的左右位置
+export class Theremin extends Room {
+  constructor(s) { super(s); this.set.snap = .35; this.mel = new Melody('moon'); this.notes = []; this.trail = []; }
+  controls() { return this.pro ? [MODE, super.controls()[1], { k: 'snap', label: '音準輔助', range: [0, 1, .05], show: pct }] : super.controls(); }
+  help() { return this.pro
+    ? ['右手靠近右邊的天線，音就變高；離開就變低。中間是連續的，沒有格子。', '左手抬高變大聲，放到底就沒有聲音。', '手輕輕抖就是顫音。「音準輔助」會把音往最近的音階拉一點，調到 0% 就完全靠自己。']
+    : ['手放進畫面就開始唱：越高音越高，揮得越快音越密，慢慢移就是長音。', '畫圓會變成連綿的歌聲和顫音，直來直往會變成一顆一顆的音。', '靠近鏡頭更大聲、更亮。加上第二隻手會唱和聲。握拳是休息。']; }
+  load() { this.v ??= [new Voice(this.s, 'lead'), new Voice(this.s, 'harm')]; return super.load(); }
+  change(k) { if (!k || k === 'mood') this.mel.mood = MOODS[this.set.mood]; if (k === 'mode') this.v?.forEach(v => v.shape(0, 0, 0)); }
+  fresh() { this.mel.reset(); }
+  get free() { const m = P0 + clamp((this.R.u - U0) / (U1 - U0)) * (P1 - P0), q = nearest(m, this.mood.scale, undefined, P0, P1); return lerp(m, q, this.set.snap * .92); }
+  feel(t) {
+    const r = this.R; if (this.a) { this.trail.push({ x: (this.pro ? r : this.a).x, y: (this.pro ? r : this.a).y, t, w: this.a.near }); if (this.trail.length > 200) this.trail.shift(); }
+    if (!this.v || this.s.ctx.state !== 'running') return; if (!this.pro) return this.shape();
+    const on = r && !r.rest, m = on ? this.free : null; if (on) { this.v[0].pitch(m, this.s.now, this.v[0].live ? .022 : 0); this.v[0].vibrato(0, this.s.now); const n = Math.round(m); if (n !== this.near || t - (this.nt || 0) > .5) { this.near = n; this.nt = t; this.s.heard(n, .5 * this.vol, false); } }
+    this.v[0].live = on; this.v[0].shape(on ? this.vol ** 1.5 * .5 : 0, on ? .25 + r.open * .5 : 0, 0, .04, .09); this.v[1].shape(0, 0, 0);
   }
   shape() {
-    if (!this.v) return;
-    [this.a, this.b].forEach((c, i) => { const on = c && !c.rest && (i ? this.mel.harm : this.mel.lead) !== null; this.v[i].shape(on ? (i ? .2 : .3) * (.35 + .5 * c.near + .25 * clamp(c.speed / 6)) * (.6 + .4 * c.open) : 0, on ? clamp(c.near * .7 + c.speed / 14) : 0, on ? (c.x - .5) * .9 : 0); });
+    [this.a, this.b].forEach((c, i) => { const on = c && !c.rest && (i ? this.mel.harm : this.mel.lead) !== null; this.v[i].shape(on ? (i ? .2 : .3) * (.35 + .5 * c.near + .25 * clamp(c.speed / 6)) * (.6 + .4 * c.open) * (i ? 1 : .55 + .6 * c.round + .3 * clamp(1 - c.speed)) : 0, on ? clamp(c.near * .7 + c.speed / 14) : 0, on ? (c.u - .5) * .9 : 0); if (on) this.v[i].vibrato(4 + 24 * c.round, this.s.now, .2); });
   }
-  tick() {
-    const now = this.s.now; if (this.s.ctx.state !== 'running') return;
-    const active = this.a || this.b;
-    if (active) { if (this.idle > 2.5) { this.mel.reset(); this.next = now + .01; } this.idle = 0; } else this.idle += .025;
-    if (this.idle > 2.5) return;
-    if (this.next < now - .3) this.next = now;
-    while (this.next < now + .05) { this.emit(this.mel.step(this.a, this.b), this.next); this.next += this.mel.stepSec / this.set.tempo; }
-  }
-  emit(e, t) {
-    const w = performance.now() / 1000;
+  step(k, t) {
+    if (this.pro) return; const w = performance.now() / 1000, e = this.mel.step(this.a, this.b); this.k = e.k;
     for (const [i, n] of [[0, e.lead], [1, e.harm]]) if (n) {
-      const c = i ? this.b : this.a; this.v[i].note(n.m, t, n.first); if (!n.pluck) this.s.heard(n.m, .5, false, t); this.shape();
-      if (n.pluck) this.s.playBell(n.m, .12 + n.pluck * .4, { t, pan: (c.x - .5) * .8 });
-      this.notes.push({ m: n.m, t: w, x: c.px, y: c.y, i, p: n.pluck });
-    }
-    if (this.set.back) {
-      const en = clamp((this.a?.speed || 0) / 6);
-      if (e.bar) this.pad(e, t, STEP16 * this.mel.stepSec / this.set.tempo);
-      if (e.k % 8 === 0) this.s.playString(e.root - (e.root > 47 ? 12 : 0), e.k % 16 ? .3 : .45, { kind: 'nylon', bus: 'string', t, cut: 700, soft: true });
-      if (e.k % 2 === 0) { const q = e.tones[(e.k / 2) % e.tones.length]; this.s.playString(60 + q - (q > 7 ? 12 : 0), .12 + en * .18, { kind: 'harp', bus: 'string', t, pan: e.k % 4 ? .35 : -.35, gain: .1 + en * .16, soft: true }); }
+      const c = i ? this.b : this.a, dry = n.pluck * (1 - .75 * c.round); this.v[i].pitch(n.m, t, n.first ? 0 : .02 + .05 * c.round); this.shape(); if (dry < .12) this.s.heard(n.m, .5, false, t);
+      if (dry >= .12) { this.s.playBell(n.m, .1 + dry * .4, { t, pan: (c.u - .5) * .8 }); this.s.playString(n.m, dry * .5, { kind: 'harp', bus: 'string', t, gain: .05 + dry * .22, soft: true }); }
+      this.notes.push({ m: n.m, t: w, x: c.x, i, p: dry });
     }
   }
-  pad(e, t, len) {
-    const c = this.s.ctx, g = c.createGain(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; g.connect(f).connect(this.s.bus.pad);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.09, t + len * .3); g.gain.setTargetAtTime(0, t + len * .85, .35); let last;
-    for (const q of e.tones) for (const d of [-7, 7]) { const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = midiHz(48 + q + (q < 5 ? 12 : 0)); o.detune.value = d; o.connect(g); o.start(t); o.stop(t + len + 2); last = o; }
-    last.onended = () => f.disconnect();
+  read() {
+    const m = this.a, r = this.R; if (this.pro) return [['音高', r ? noteName(Math.round(this.free)) + (Math.abs(this.free - Math.round(this.free)) > .12 ? (this.free > Math.round(this.free) ? ' 偏高' : ' 偏低') : '') : '', '右手離右邊天線越近越高，連續不分格', r?.u], ['音量', pct(this.vol), '左手越高越大聲；沒有左手時固定七成', this.vol], ['音色', r ? pct(r.open) : '', '右手越張開越亮，握拳停住', r?.open]];
+    const n = m ? (m.speed > 3.2 ? '十六分音符' : m.speed > .7 ? '八分音符' : '長音') : ''; return [['高度', this.mel.lead && m ? noteName(this.mel.lead) : '', '以手掌中心為準，越高音越高', m?.h], ['速度', m ? palms(m.speed) : '', n ? '現在是' + n + '：慢於 0.7 長音，快於 3.2 最密' : '慢於 0.7 是長音，快於 3.2 最密', m ? m.speed / 9 : 0], ['圓度', m ? pct(m.round) : '', '以最近一秒畫的圈心為中心，越圓越連綿、顫音越深', m?.round], ['遠近', m ? pct(m.near) : '', '看手掌在畫面裡多大，越近越大聲、越亮', m?.near]];
   }
   draw(g, W, H, hands, now) {
-    const yOf = m => (.88 - (m - LOW) / (HIGH - LOW) * .74) * H, tones = this.mel.chord[1];
-    for (let m = LOW; m <= HIGH; m++) { const q = m % 12; if (!this.mel.mood.scale.includes(q) && !tones.includes(q)) continue; const c = tones.includes(q), on = m === this.mel.lead && this.a || m === this.mel.harm && this.b; g.globalAlpha = on ? 1 : c ? .5 : .2; ink(g, on ? 2.6 : 1, C.cream, () => { g.moveTo(0, yOf(m)); g.lineTo(W, yOf(m)); }, .4); g.globalAlpha = 1; if (on) label(g, noteName(m), W * .035 + 10, yOf(m) - H * .035, H * .05); }
-    this.trail = this.trail.filter(p => now - p.t < 2); const T = this.trail, n = 9; // 手走過的地方留下一束線：越近越寬，越快越散
-    if (T.length > 3) for (let k = 0; k < n; k++) { const o = k / (n - 1) * 2 - 1; g.globalAlpha = .85 - Math.abs(o) * .45; ink(g, 1.4, k % 2 ? C.sky : C.cream, () => { for (let i = 1; i < T.length; i++) { const p = T[i - 1], q = T[i], dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy) || 1, a = (now - q.t) / 2; q.nx ??= (p.nx ?? 0) * .7 - dy / l * .3; q.ny ??= (p.ny ?? -1) * .7 + dx / l * .3; const s = (.012 + .05 * q.w + .006 * Math.min(q.s, 8)) * Math.sin(Math.PI * Math.min(1, (1 - a) * .97 + .03)) ** .6 * (1 + .25 * Math.sin(now * 5 + i * .3 + k)) * o, x = (q.x + q.nx * s) * H, y = (q.y + q.ny * s) * H; i === 1 || q.t - p.t > .25 ? g.moveTo(x, y) : g.lineTo(x, y); } }, .3); } g.globalAlpha = 1;
-    this.notes = this.notes.filter(n => now - n.t < 2.6); // 音符往左走，同一聲部連成一條線
-    for (const v of [0, 1]) { const N = this.notes.filter(n => n.i === v), X = n => n.x * H - (now - n.t) * W * .16; if (N.length > 1) { g.globalAlpha = .7; ink(g, 1.2, v ? C.sky : C.cream, () => N.forEach((n, i) => i ? g.lineTo(X(n), yOf(n.m)) : g.moveTo(X(n), yOf(n.m))), .4); }
-      for (const n of N) { const a = (now - n.t) / 2.6, r = H * (.009 + .012 * n.p); g.globalAlpha = 1 - a; g.fillStyle = v ? C.sky : C.cream; g.strokeStyle = C.navy; g.lineWidth = 1.5; g.beginPath(); g.arc(X(n), yOf(n.m), r, 0, 7); g.fill(); g.stroke(); if (now - n.t < .25) { g.fillStyle = C.red; g.beginPath(); g.arc(X(n), yOf(n.m), r * .55, 0, 7); g.fill(); } } g.globalAlpha = 1; }
-    hands.forEach(h => skeleton(g, h, H, h.id === this.mainId ? C.cream : C.sky));
+    this.trail = this.trail.filter(p => now - p.t < 2); if (this.pro) return this.field(g, W, H, hands, now);
+    const yOf = m => (.86 - (m - LOW) / (HIGH - LOW) * .72) * H, tones = this.mel.chord[1];
+    for (let m = LOW; m <= HIGH; m++) { const q = m % 12; if (!this.mood.scale.includes(q) && !tones.includes(q)) continue; const c = tones.includes(q), on = m === this.mel.lead && this.a || m === this.mel.harm && this.b, y = yOf(m); g.globalAlpha = on ? .95 : c ? .34 : .13; ink(g, on ? 1.8 : 1, C.ivory, () => { g.moveTo(0, y); g.lineTo(W, y); }, .3); g.globalAlpha = 1; if (on) label(g, noteName(m), W * .035 + 14, y - H * .035, H * .05); }
+    silk(g, this.trail, H, now, 2, this.a?.near || 0);
+    this.notes = this.notes.filter(n => now - n.t < 2.6);
+    for (const v of [0, 1]) { const N = this.notes.filter(n => n.i === v), X = n => n.x * H - (now - n.t) * W * .16; if (N.length > 1) { g.globalAlpha = .6; ink(g, 1.1, v ? C.rose : C.ivory, () => N.forEach((n, i) => { if (!i) return g.moveTo(X(n), yOf(n.m)); const p = N[i - 1], mx = (X(p) + X(n)) / 2; g.bezierCurveTo(mx, yOf(p.m), mx, yOf(n.m), X(n), yOf(n.m)); }), .3); }
+      for (const n of N) { const a = (now - n.t) / 2.6, r = H * (.006 + .012 * n.p); g.globalAlpha = (1 - a) * .95; ink(g, 1.4, v ? C.rose : C.ivory, () => g.arc(X(n), yOf(n.m), r, 0, 7), .3); if (now - n.t < .25) { g.fillStyle = C.red; g.beginPath(); g.arc(X(n), yOf(n.m), r * .6, 0, 7); g.fill(); } } g.globalAlpha = 1; }
+    for (const h of hands) hand(g, h, H, this.M.get(h.id), now, true);
   }
-  stop() { clearInterval(this.timer); this.timer = null; this.v?.forEach(v => v.end()); this.v = null; this.a = this.b = null; this.idle = 99; }
+  field(g, W, H, hands, now) { // 天線和它的電場：右手就在這些弧線裡移動
+    const ax = W * .955, r = this.R, cur = r && !r.rest ? this.free : null, xOf = m => W * (U0 + (m - P0) / (P1 - P0) * (U1 - U0));
+    for (let m = P0; m <= P1; m++) { const q = m % 12, s = this.mood.scale.includes(q); if (!s) continue; const d = ax - xOf(m), on = cur !== null && Math.abs(cur - m) < .5; g.globalAlpha = on ? .95 : q ? .22 : .5; ink(g, on ? 2 : 1, C.ivory, () => g.ellipse(ax, H * .5, d, H * .62, 0, Math.PI * .68, Math.PI * 1.32), .3); if (!q || on) { g.globalAlpha = on ? 1 : .8; label(g, noteName(m), xOf(m), H * .94, H * (on ? .05 : .032)); } }
+    g.globalAlpha = 1; ink(g, 4, C.ivory, () => { g.moveTo(ax, H * .06); g.lineTo(ax, H * .9); }, .5);
+    const v = this.vol, lx = W * .07; for (let i = 0; i < 24; i++) { g.globalAlpha = i / 24 < v ? .95 : .25; const y = H * (.86 - .72 * i / 23); ink(g, i / 24 < v ? 2 : 1, C.ivory, () => { g.moveTo(lx, y); g.lineTo(lx + W * (.012 + .03 * i / 24), y); }, .3); } g.globalAlpha = 1;
+    silk(g, this.trail, H, now, 1.4, v); for (const h of hands) hand(g, h, H, this.M.get(h.id), now); if (cur !== null) { g.fillStyle = C.red; g.beginPath(); g.arc(r.x * H, r.y * H, H * .008, 0, 7); g.fill(); }
+  }
+  stop() { super.stop(); this.v?.forEach(v => v.end()); this.v = null; }
 }
-const STEP16 = 16;

@@ -6,7 +6,7 @@ export class Camera {
     return this.lmk ??= await (this.loading ??= (async () => {
       const files = { wasmLoaderPath: await asset.url('vision_wasm_internal.js', 'text/javascript'), wasmBinaryPath: await asset.url('vision_wasm_internal.wasm', 'application/wasm') };
       const buf = new Uint8Array(await asset.bytes('hand_landmarker.task'));
-      const mk = delegate => HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetBuffer: buf.slice(), delegate }, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .45 });
+      const mk = delegate => HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetBuffer: buf.slice(), delegate }, runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: .6, minHandPresenceConfidence: .6, minTrackingConfidence: .5 });
       try { const m = await mk('GPU'); this.delegate = 'GPU'; return m; } catch (e) { console.warn('GPU 無法使用，改用 CPU', e); this.delegate = 'CPU'; return mk('CPU'); }
     })().catch(e => { this.loading = null; throw e; }));
   }

@@ -9,8 +9,8 @@ export const MOODS = {
 };
 export const LOW = 55, HIGH = 88; // G3 到 E6
 const pc = m => ((m % 12) + 12) % 12;
-export const nearest = (m, pcs, ok = () => true) => {
-  for (let d = 0; d < 14; d++) for (const s of d ? [d, -d] : [0]) { const k = Math.round(m) + s; if (k >= LOW && k <= HIGH && pcs.includes(pc(k)) && ok(k)) return k; }
+export const nearest = (m, pcs, ok = () => true, lo = LOW, hi = HIGH) => {
+  for (let d = 0; d < 14; d++) for (const s of d ? [d, -d] : [0]) { const k = Math.round(m) + s; if (k >= lo && k <= hi && pcs.includes(pc(k)) && ok(k)) return k; }
   return null;
 };
 export const STEPS = 16; // 一小節 16 格

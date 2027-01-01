@@ -1,8 +1,8 @@
 import { Sound } from './audio.js';
 import { HandTracker, mouseHand, clamp } from './hands.js';
 import { Camera } from './camera.js';
-import { Piano } from './piano.js';
-import { Guitar } from './guitar.js';
+import { Water } from './water.js';
+import { Harp } from './harp.js';
 import { Theremin } from './theremin.js';
 import { Playground } from './playground.js';
 import { startHome } from './home.js';
@@ -10,7 +10,7 @@ import { Plates } from './plates.js';
 import { C } from './draw.js';
 
 const $ = s => document.querySelector(s);
-const ROOMS = { piano: ['空氣鋼琴', Piano], guitar: ['空氣吉他', Guitar], theremin: ['空氣特雷門琴', Theremin], play: ['遊樂場', Playground] };
+const ROOMS = { water: ['水琴', Water], harp: ['風弦琴', Harp], theremin: ['特雷門琴', Theremin], play: ['遊樂場', Playground] };
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('air:' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('air:' + k, JSON.stringify(v)); } catch {} } };
 const cam = new Camera(); cam.mirror = store.get('mirror', true); cam.rot = store.get('rot', 0);
 let sound, inst, room, tracker = new HandTracker(), mode = 'cam', mouse = null, hands = [], lastHand = 0, raf, made = {}, visit = 0;
@@ -19,16 +19,24 @@ const plates = new Plates([...document.querySelectorAll('#plates canvas')]);
 const getSound = () => { if (!sound) { sound = new Sound(); sound.onnote = (m, v, soft, wait) => plates.note(m, v, soft, performance.now() / 1000 + wait); } sound.volume(store.get('vol', .85)); sound.resume(); return sound; };
 const home = startHome($('#home'), () => sound);
 
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+const fill = i => i.style.setProperty('--p', (i.value - i.min) / (i.max - i.min));
 function controls() {
-  const box = $('#controls'); box.textContent = '';
-  for (const c of inst.controls) {
-    if (c.act) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c.label; b.onclick = () => inst.action(c.act); box.append(b); continue; }
-    const l = document.createElement('label'), s = document.createElement('span'); s.textContent = c.label; let i;
-    if (c.opts) { i = document.createElement('select'); for (const [v, t] of c.opts) i.add(new Option(t, v)); i.value = inst.set[c.k]; }
-    else { i = document.createElement('input'); if (c.bool) { i.type = 'checkbox'; i.checked = inst.set[c.k]; } else { i.type = 'range'; [i.min, i.max, i.step] = c.range; i.value = inst.set[c.k]; } }
-    i.id = 'c-' + c.k; i.oninput = () => { inst.set[c.k] = c.bool ? i.checked : typeof inst.set[c.k] === 'number' ? +i.value : i.value; inst.change?.(c.k); store.set('set:' + room, inst.set); };
-    l.append(s, i); if (c.bool) l.className = 'check'; box.append(l);
+  const box = $('#controls'), save = k => { inst.change?.(k); store.set('set2:' + room, inst.set); if (k === 'mode') { controls(); help(); } }; box.textContent = ''; let acts;
+  for (const c of inst.controls()) {
+    if (c.act) { const b = el('button', '', c.label); b.type = 'button'; b.onclick = () => inst.action(c.act); acts ??= box.appendChild(el('div', 'pair')); acts.append(b); continue; }
+    if (c.opts) { // 選項直接攤開，不用下拉選單
+      const f = el('div', 'opts' + (c.k === 'mode' ? ' mode' : '')); f.setAttribute('role', 'radiogroup'); f.setAttribute('aria-label', c.label); if (c.k !== 'mode') f.append(el('span', '', c.label)); const r = f.appendChild(el('div'));
+      for (const [v, t] of c.opts) { const b = el('button', '', t); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', inst.set[c.k] === v); b.dataset.v = v; b.onclick = () => { inst.set[c.k] = v; for (const q of r.children) q.setAttribute('aria-checked', q === b); save(c.k); }; r.append(b); } box.append(f); continue; }
+    const l = el('label', c.bool ? 'check' : ''), i = el('input'); l.append(el('span', '', c.label)); i.id = 'c-' + c.k;
+    if (c.bool) { i.type = 'checkbox'; i.checked = inst.set[c.k]; l.append(i); } else { const o = el('output', '', c.show(inst.set[c.k])); i.type = 'range'; [i.min, i.max, i.step] = c.range; i.value = inst.set[c.k]; fill(i); l.append(o, i); i.addEventListener('input', () => { o.textContent = c.show(+i.value); fill(i); }); }
+    i.addEventListener('input', () => { inst.set[c.k] = c.bool ? i.checked : +i.value; save(c.k); }); box.append(l);
   }
+}
+function help() { $('#help').textContent = ''; for (const h of inst.help()) $('#help').append(el('li', '', h)); reads(true); }
+function reads(fresh) { // 鏡頭下方的即時說明：現在量到多少、控制什麼
+  const R = inst.read(), box = $('#reads'); if (fresh || box.children.length !== R.length) { box.textContent = ''; for (const r of R) { const d = el('div'); d.append(el('b', '', r[0]), el('output'), el('i'), el('p', '', r[2])); box.append(d); } }
+  R.forEach((r, k) => { const d = box.children[k]; d.children[1].textContent = r[1]; d.children[2].style.setProperty('--p', clamp(r[3] || 0)); if (d.children[3].textContent !== r[2]) d.children[3].textContent = r[2]; });
 }
 const gate = (title, msg, btns = []) => { $('#gate').hidden = false; $('#gate h2').textContent = title; $('#gate p').textContent = msg; const b = $('#gate div'); b.textContent = ''; for (const [t, f] of btns) { const k = document.createElement('button'); k.type = 'button'; k.textContent = t; k.onclick = f; b.append(k); } };
 const ungate = () => { $('#gate').hidden = true; };
@@ -45,7 +53,7 @@ async function startCam(id = store.get('cam')) {
     const [t, m] = ERR[e.name] || ['沒有辦法開始', `${e.message || e.name}。重新整理再試一次。`]; gate(t, m, [['重試', () => startCam()], ['先用滑鼠試玩', useMouse]]);
   }
 }
-function useMouse() { mode = 'mouse'; cam.close(); tracker = new HandTracker(); ungate(); devices().catch(() => {}); note('滑鼠試玩：在畫面上移動或按住拖曳'); }
+function useMouse() { mode = 'mouse'; cam.close(); tracker = new HandTracker(); ungate(); devices().catch(() => {}); note(room === 'play' ? '滑鼠試玩：按住拖曳拉出弦，再劃過去' : '滑鼠試玩：在畫面上移動'); }
 async function devices() {
   const l = await cam.list(), s = $('#cam'); s.textContent = '';
   l.forEach((d, i) => s.add(new Option(d.label || `鏡頭 ${i + 1}`, d.deviceId))); s.add(new Option('不用鏡頭，改用滑鼠', '-')); s.value = mode === 'mouse' ? '-' : cam.id;
@@ -55,8 +63,8 @@ let noteT; function note(t, ms = 3500) { const n = $('#note'); n.textContent = t
 async function enter(name) {
   const my = ++visit; leave(); home.pause(true); room = name; document.body.dataset.room = name; const [title, K] = ROOMS[name];
   $('#home').hidden = true; $('#stage').hidden = false; for (const t of document.querySelectorAll('#tabs [data-go]')) t.toggleAttribute('aria-current', t.dataset.go === name); plates.reset(); document.title = title + '｜Aeolus';
-  inst = made[name] ??= Object.assign(new K(getSound()), {}); getSound(); Object.assign(inst.set, store.get('set:' + name, {})); inst.change?.();
-  controls(); $('#help').innerHTML = ''; for (const h of inst.help) { const li = document.createElement('li'); li.textContent = h; $('#help').append(li); }
+  inst = made[name] ??= Object.assign(new K(getSound()), {}); getSound(); Object.assign(inst.set, store.get('set2:' + name, {})); inst.change?.();
+  controls(); help();
   inst.load().catch(e => note('聲音載入失敗：' + e.message, 0)); lastHand = performance.now(); raf = requestAnimationFrame(frame); $('#back').focus({ preventScroll: true });
   if (my === visit) await startCam();
 }
@@ -71,12 +79,13 @@ function layout() {
 function frame(ms) {
   raf = requestAnimationFrame(frame); const asp = layout(), W = cv.width, H = cv.height, t = ms / 1000;
   if (mode === 'cam') { let r = null; try { r = cam.detect(performance.now()); } catch (e) { console.error(e); } if (r) { hands = tracker.update(r, performance.now() / 1000); if (hands.length) lastHand = ms; inst.hands(hands, performance.now() / 1000, asp); } }
-  else if (room === 'theremin') { hands = tracker.update(mouse ? [mouseHand(mouse.x, mouse.y)] : [], t); inst.hands(hands, t, asp); } else hands = [];
+  else if (room !== 'play') { hands = tracker.update(mouse ? [mouseHand(mouse.x, mouse.y)] : [], t); inst.hands(hands, t, asp); } else hands = [];
   if (mode === 'cam' && cam.ready) { g.save(); if (cam.mirror) { g.translate(W, 0); g.scale(-1, 1); } g.drawImage(cam.source, 0, 0, W, H); g.restore(); } // 鏡頭畫面保持原色
-  else { g.fillStyle = C.deep; g.fillRect(0, 0, W, H); }
+  else { g.fillStyle = C.pine; g.fillRect(0, 0, W, H); }
   inst.draw(g, W, H, hands, performance.now() / 1000, asp);
   plates.draw(performance.now() / 1000, sound, room, room === 'play' ? { log: inst.log, hands: hands.length, strings: inst.strings.length, ms: cam.ms } : null);
   const miss = mode === 'cam' && $('#gate').hidden && ms - lastHand > 4000; $('#nohand').hidden = !miss;
+  if (ms - (frame.r || 0) > 90) { frame.r = ms; reads(); }
   if (Math.floor(ms / 500) !== frame.k) { frame.k = Math.floor(ms / 500); $('#stat').textContent = mode === 'cam' && cam.fps ? `${cam.fps} fps` : ''; }
 }
 
@@ -87,7 +96,7 @@ $('#back').onclick = () => { location.hash = ''; };
 $('#cam').onchange = e => { if (e.target.value === '-') return useMouse(); store.set('cam', e.target.value); startCam(e.target.value); };
 $('#mirror').checked = cam.mirror; $('#mirror').onchange = e => { cam.mirror = e.target.checked; tracker = new HandTracker(); store.set('mirror', cam.mirror); };
 $('#rot').onclick = () => { cam.rot = (cam.rot + 90) % 360; tracker = new HandTracker(); store.set('rot', cam.rot); };
-$('#vol').value = store.get('vol', .85); $('#vol').oninput = e => { store.set('vol', +e.target.value); getSound().volume(+e.target.value); };
+$('#vol').value = store.get('vol', .85); fill($('#vol')); $('#vol').oninput = e => { fill(e.target); store.set('vol', +e.target.value); getSound().volume(+e.target.value); };
 $('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
 cam.onlost = () => gate('鏡頭斷線了', '檢查連接線或手機鏡頭軟體，再按重新連接。', [['重新連接', () => startCam()], ['先用滑鼠試玩', useMouse]]);
 navigator.mediaDevices?.addEventListener?.('devicechange', () => room && devices().catch(() => {}));
