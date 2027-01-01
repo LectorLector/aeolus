@@ -13,7 +13,7 @@ export class Playground {
     { k: 'tone', label: '音色', opts: [['steel', '鋼弦'], ['harp', '豎琴'], ['bell', '鐘']] },
     { act: 'undo', label: '移除上一條' }, { act: 'clear', label: '全部清除' },
   ];
-  help = () => ['兩隻手都捏住拇指和食指，往兩邊拉，會拉出一條弦。越長音越低。', '先放開一隻手，另一隻手還捏著：這時一手拉、一手撥，左右手怎麼分都可以，音會跟著滑。', '兩手都捏著的時候，任何一隻手用中指往拇指勾一下也會響。', '全部鬆開，弦就留在空中。捏住任何一端，可以再拉再彈。'];
+  help = () => ['兩隻手都捏住拇指和食指，往兩邊拉，會拉出一條弦。越長音越低。', '先放開一隻手，另一隻手還捏著：這時一手拉、一手用食指上下撥，左右手怎麼分都可以，音會跟著滑。', '兩手都捏著的時候，任何一隻手用中指往拇指勾一下也會響。', '全部鬆開，弦就留在空中。捏住任何一端，可以再拉再彈。'];
   load() { return Promise.resolve(); }
   change() { for (const s of this.strings) this.tune(s); }
   action(a) { if (a === 'undo') this.strings.pop(); else { this.strings = []; } this.say(a === 'undo' ? '移除上一條' : '全部清除', `剩 ${this.strings.length} 條`); }
@@ -39,11 +39,12 @@ export class Playground {
       let st = this.h.get(h.id);
       if (!st) { this.h.set(h.id, st = { pinch: false, hold: null, cool: new Map(), free: 0 }); this.say('看到一隻手', '21 個點', '#a8f58a'); }
       if (!h.seen) continue;
-      const gap = pinchGap(h); st.p = mid(h.lm[4], h.lm[8]);
+      const gap = pinchGap(h), was = st.p; st.p = mid(h.lm[4], h.lm[8]); st.v = was ? lerp(st.v || 0, dist(was, st.p) / h.size / h.dt, .5) : 0;
       st.open = gap > .46 ? (st.open || 0) + 1 : 0;
-      if (!st.pinch && gap < .3) { st.pinch = true; st.since = t; this.say(`手指碰到 ${gap.toFixed(2)}`, '捏住', '#8fe3ff'); this.grab(st); }
+      if (!st.pinch && gap < .3) { st.pinch = true; st.since = t; this.say(`手指碰到 ${gap.toFixed(2)}`, '捏住', '#8fe3ff'); }
       else if (st.pinch && (gap > .62 || st.open >= 2)) { // 單獨一格的誤判不算放手
-        st.pinch = false; this.letGo(h.id, st); st.free = t; }
+        st.pinch = false; if (st.hold) st.free = t; this.letGo(h.id, st); } // 剛放開弦的那一下不算撥；沒抓著弦的手隨時能撥
+      if (st.pinch && !st.hold) this.grab(st, t);
       if (st.hold) { const { s, end } = st.hold; s[end] = { ...st.p }; this.tune(s); this.bend(s); if (dist(s.a, s.b) < MIN * .7 && s !== this.draft) { this.strings = this.strings.filter(k => k !== s); for (const k of this.h.values()) if (k.hold?.s === s) k.hold = null; this.say('兩端碰在一起', '弦消失', '#ff9d9d'); } }
     }
     const free = hands.filter(h => { const s = this.h.get(h.id); return s.pinch && !s.hold; });
@@ -54,7 +55,10 @@ export class Playground {
     }
     for (const h of hands) { const st = this.h.get(h.id); if (h.seen && st.hold && h.prev) this.hook(h, st, t); if (h.seen && !st.hold && h.prev && t - st.free > .22) this.flick(h, st, t); }
   }
-  grab(st) { let best = GRAB; for (const s of this.strings) for (const end of ['a', 'b']) { const d = dist(s[end], st.p); if (d < best && ![...this.h.values()].some(k => k.hold?.s === s && k.hold.end === end)) { best = d; st.hold = { s, end }; } } if (st.hold) this.say('捏到弦的一端', `拖著 ${noteName(st.hold.s.m)}`, '#8fe3ff'); }
+  grab(st, t) { // 撥弦時手指常常順便碰在一起，所以捏住要停穩才算抓。另一隻手正在拉的弦，要停更久才抓得走
+    if (t - (st.struck ?? -9) < .4) return; let best = GRAB, hold = null; const held = s => [...this.h.values()].some(k => k.hold?.s === s);
+    for (const s of this.strings) for (const end of ['a', 'b']) { const d = dist(s[end], st.p), h = held(s); if (d < best && st.v < (h ? .8 : 2.5) && t - st.since >= (h ? .35 : 0) && ![...this.h.values()].some(k => k.hold?.s === s && k.hold.end === end)) { best = d; hold = { s, end }; } }
+    if (hold) { st.hold = hold; this.say('捏到弦的一端', `拖著 ${noteName(hold.s.m)}`, '#8fe3ff'); } }
   letGo(id, st) {
     const d = st.hold?.s; st.hold = null; if (!d) return;
     if (d === this.draft) { // 一放手就定住
@@ -70,10 +74,11 @@ export class Playground {
   }
   flick(h, st, t) {
     for (const s of this.strings) {
-      if (t - (st.cool.get(s.id) ?? -1) < .13) continue;
-      let hit = null;
-      for (const i of [8, 12, 16, 20, 4]) { const p = h.prev[i], q = h.lm[i], v = dist(p, q) / h.dt; if (v < .85) continue; const u = segHit(p, q, s.a, s.b); if (u !== null && (!hit || v > hit.v)) hit = { u, v, d: Math.sign((s.b.x - s.a.x) * (q.y - p.y) - (s.b.y - s.a.y) * (q.x - p.x)) || 1 }; }
-      if (hit) { st.cool.set(s.id, t); this.pluck(s, hit.u, hit.v, hit.d); }
+      const ago = t - (st.cool.get(s.id) ?? -1); if (ago < .07) continue;
+      let hit = null; const grip = [...this.h.values()].find(k => k.hold?.s === s)?.hold.end, L = dist(s.a, s.b) || 1, far = grip ? Math.max(.06, L * .12) / L : 0, ext = (p, q, e) => e === grip || !grip ? q : { x: q.x + (q.x - p.x) * far, y: q.y + (q.y - p.y) * far }, A = ext(s.b, s.a, 'a'), B = ext(s.a, s.b, 'b'); // 拉著的弦，空的那端放寬一點，撥到端點外面也算
+      for (const i of [8, 12, 16, 20, 4]) { const p = h.prev[i], q = h.lm[i], v = dist(p, q) / h.dt; if (v < .85) continue; const u = segHit(p, q, A, B); if (u !== null && (!hit || v > hit.v)) hit = { u, v, d: Math.sign((s.b.x - s.a.x) * (q.y - p.y) - (s.b.y - s.a.y) * (q.x - p.x)) || 1 }; }
+      if (hit && ago < .13 && hit.d === st.dir) continue; // 同方向太近是雜訊；來回快撥兩下都算
+      if (hit) { st.dir = hit.d; st.cool.set(s.id, t); st.struck = t; this.pluck(s, clamp(hit.u), hit.v, hit.d); }
     }
   }
   pointer(type, x, y) {

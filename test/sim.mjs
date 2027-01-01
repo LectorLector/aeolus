@@ -42,4 +42,10 @@ for (const [name, K] of [['水琴', Water], ['風弦琴', Harp]]) for (const mod
   for (let i = 0; i < 9; i++) step([pin(.4, .3, .3, i < 4 ? i * .027 : .1), pin(1.3, .3, .3)]); ok('遊樂場 兩手捏著，中指勾一下會響', S.n.length === 1, S.n.length);
   for (let i = 0; i < 10; i++) step([pin(.4, .3, .3), mouseHand(1.25, .45 + i * .02)]); ok('遊樂場 放開一隻手，弦還在另一手上', P.strings.length === 1 && [...P.h.values()].some(h => h.hold)); const n0 = S.n.length, b0 = S.b;
   for (let k = 0; k < 4; k++) for (let i = 0; i < 8; i++) step([pin(.4 + (k * 8 + i) * .008, .3, .3), mouseHand(1, .5 + (k % 2 ? -1 : 1) * (i - 4) * .05)]); ok('遊樂場 一手拉、另一手撥，會響而且音會滑', S.n.length - n0 >= 2 && S.b > b0, `撥出 ${S.n.length - n0} 次`); }
+{ // 一手捏著弦拉動，另一手拇指食指靠得很近（像捏住），食指在弦的另一端附近快速上下撥：要聽得到，而且不能把弦抓走
+  const S = { now: 0, n: [], playString(m) { this.n.push(m); return { stop() {}, bend() {} }; } }, P = new Playground(S), tr = new HandTracker(); let t = 1; const real = performance.now, step = h => { t += .04; performance.now = () => t * 1000; P.hands(tr.update(h, t), t, 1.78); };
+  const pin = (x, y, gap) => { const h = mouseHand(x, y); h.lm[4] = { x: x + gap * .075, y, z: 0 }; h.lm[8] = { x: x - gap * .075, y, z: 0 }; return h; };
+  for (let i = 0; i < 52; i++) step([pin(.5, .5, .2), pin(.7 + Math.max(0, i - 8) * .0125, .5, .2)]); for (let i = 0; i < 6; i++) step([mouseHand(.5, .85), pin(1.25, .5, .2)]); const s = P.strings[0], x0 = s?.a.x, b0 = s?.b.x, n0 = S.n.length;
+  for (let i = 0; i < 48; i++) { const y = .5 + .11 * Math.cos(i * Math.PI / 4), h = mouseHand(.56, .8); h.lm[8] = { x: .56, y, z: 0 }; h.lm[4] = { x: .57, y: .61, z: 0 }; step([h, pin(1.25 - i * .006, .5, .2)]); }
+  performance.now = real; const k = S.n.length - n0; ok('遊樂場 邊拉邊撥：撥的時候手指碰在一起也照樣響', k >= 10 && s.a.x === x0 && s.b.x < b0 - .2, `12 下響 ${k} 次，音 ${[...new Set(S.n.slice(n0))].join(' ')}`); }
 process.exit(bad ? 1 : 0);
